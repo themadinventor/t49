@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.21)
+project(t49 C)
+
+set(CMAKE_C_STANDARD 11)
+set(CPU -mcpu=cortex-m3 -mthumb)
+
+add_library(common OBJECT src/startup.c src/clock.c src/rtt.c)
+target_include_directories(common PUBLIC include src)
+target_compile_options(common PUBLIC ${CPU} -g3 -Wall -Wextra -Wshadow
+    -ffunction-sections -fdata-sections -ffreestanding)
+
+# t49_image(<name> <linker script> <sources...>)
+function(t49_image name script)
+  add_executable(${name} ${ARGN})
+  target_link_libraries(${name} PRIVATE common)
+  target_link_options(${name} PRIVATE ${CPU} -nostartfiles --specs=nano.specs
+      -Wl,--gc-sections -Wl,-Map=${name}.map
+      -L${CMAKE_SOURCE_DIR}/ld -T${CMAKE_SOURCE_DIR}/ld/${script})
+  set_target_properties(${name} PROPERTIES SUFFIX .elf
+      LINK_DEPENDS "${CMAKE_SOURCE_DIR}/ld/${script};${CMAKE_SOURCE_DIR}/ld/sections.ld")
+  add_custom_command(TARGET ${name} POST_BUILD
+      COMMAND ${CMAKE_OBJCOPY} -O binary ${name}.elf ${name}.bin
+      COMMAND ${CMAKE_SIZE} ${name}.elf)
+endfunction()
+
+set(APP src/main.c src/usb_cdc.c)
+t49_image(t49 flash.ld ${APP})                # the firmware
+t49_image(t49_ram ram.ld ${APP})              # same, runs from RAM for testing
+t49_image(probe ram.ld tools/probe/probe.c)   # hardware bring-up helper, RAM only
+
+add_custom_target(flash
+    COMMAND JLinkExe -NoGui 1 -device MM32F103RBT -if SWD -speed 4000 -autoconnect 1
+            -ExitOnError 1 -CommandFile ${CMAKE_SOURCE_DIR}/tools/flash.jlink
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+    DEPENDS t49 USES_TERMINAL)

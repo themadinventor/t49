@@ -1,0 +1,5 @@
+/build/
+/.venv/
+__pycache__/
+# Vendor ROM/flash contents: copyrighted, keep out of the public repo
+/dumps/
