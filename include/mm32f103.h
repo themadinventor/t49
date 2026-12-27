@@ -42,6 +42,7 @@ typedef struct {
 #define RCC_APB2ENR_AFIO  (1u << 0)
 #define RCC_APB2ENR_GPIO_ALL (0xFu << 2) /* ports A..D */
 
+#define RCC_APB2ENR_UART1 (1u << 14)
 #define RCC_APB1ENR_USB   (1u << 23)
 #define RCC_APB1RSTR_USB  (1u << 23)
 #define RCC_CFGR_USBPRE_MASK (3u << 22) /* 0: USB clock = PLL */
@@ -79,6 +80,18 @@ _Static_assert(__builtin_offsetof(usb_t, POWER) == 0x1C0, "usb_t");
 #define USB_CTRL_SEND    (1u << 7)
 #define USB_POWER_RUN    3u /* SUSPEN | SUSP: not suspended */
 
+/* Register use as in the boot ROM. Baud rate = clock / 16 / BRR. */
+typedef struct {
+    volatile uint32_t TDR, RDR, CSR, ISR, IER, ICR, GCR, CCR, BRR, FRA;
+} uart_t;
+#define UART1 ((uart_t *)0x40013800)
+#define UART_INT_RX      (1u << 1)  /* same bit in ISR and ICR */
+#define UART_INT_ERRORS  (0x7u << 4) /* framing, parity, break */
+#define UART_GCR_EN      (1u << 0)
+#define UART_GCR_RXEN    (1u << 3)
+#define UART_GCR_TXEN    (1u << 4)
+#define UART_CCR_8BIT    (3u << 4)
+
 #define UID_BASE 0x1FFFF7E8 /* 96-bit unique ID */
 #define USB_IRQ_A 19
 #define USB_IRQ_B 20
@@ -100,6 +113,7 @@ _Static_assert(__builtin_offsetof(usb_t, POWER) == 0x1C0, "usb_t");
 #define PIN_IN_PULL  0x8u
 #define PIN_OUT_2M   0x2u
 #define PIN_OUT_50M  0x3u
+#define PIN_AF_2M    0xAu
 
 static inline void gpio_mode(gpio_t *p, unsigned pin, uint32_t mode)
 {

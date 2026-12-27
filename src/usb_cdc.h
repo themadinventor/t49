@@ -13,6 +13,9 @@ bool usb_ready(void); /* configured by the host */
 uint32_t usb_read(uint8_t *dst, uint32_t max);
 uint32_t usb_write(const uint8_t *src, uint32_t len);
 
+/* True once per "send break" (start) request from the host. */
+bool usb_take_break(void);
+
 /* Event counters, for debugging over SWD */
 extern volatile struct usb_stats {
     uint32_t irq, reset, setup, stall, in, out, last_req;

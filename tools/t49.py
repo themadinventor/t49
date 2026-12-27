@@ -5,7 +5,8 @@ Everything runs from the MCU's RAM; nothing here writes to either flash chip.
 Every command resets the MCU. Unplug the tool from the car before `scan`, `watch`
 or `set`: they can switch the transistors that drive the OBD lines.
 """
-import argparse, binascii, hashlib, pathlib, re, struct, subprocess, sys, time
+import argparse, binascii, fcntl, hashlib, os, pathlib, re, select, struct, subprocess
+import sys, termios, time, tty
 
 import pylink
 
@@ -17,6 +18,7 @@ RESERVED = {"PA13", "PA14", "PD0", "PD1"}
 PINS = [f"P{p}{n}" for p in "ABC" for n in range(16)] + ["PD2"]
 PINS = [p for p in PINS if p not in RESERVED]
 IN_FLOAT, IN_PULL, OUT = 0x4, 0x8, 0x2
+TIOCSBRK, TIOCCBRK = 0x5427, 0x5428  # Linux; missing from termios
 
 
 class T49:
@@ -244,39 +246,59 @@ USB_STATS = ("irq", "reset", "setup", "stall", "in", "out", "last_req")
 
 def usb_tty():
     """The T49's serial port, found by its USB product string."""
-    for tty in pathlib.Path("/sys/class/tty").glob("ttyACM*"):
+    for dev in pathlib.Path("/sys/class/tty").glob("ttyACM*"):
         try:
-            if (tty / "device" / ".." / "product").read_text().strip() == "T49 OBD bridge":
-                return f"/dev/{tty.name}"
+            if (dev / "device" / ".." / "product").read_text().strip() == "T49 OBD bridge":
+                return f"/dev/{dev.name}"
         except OSError:
             pass
 
 
-def cmd_usbtest(a):
-    """Run the firmware from RAM, wait for its serial port, check the echo."""
-    import os, select, termios, tty
-    nm = subprocess.run(["arm-none-eabi-nm", ROOT / "build/t49_ram.elf"],
+def symbol(image, name):
+    nm = subprocess.run(["arm-none-eabi-nm", ROOT / "build" / image],
                         capture_output=True, text=True, check=True).stdout
-    addr = int(re.search(r"^(\w+) \w usb_stats$", nm, re.M)[1], 16)
-    t = T49("t49_ram.bin")
+    return int(re.search(rf"^(\w+) \w {name}$", nm, re.M)[1], 16)
 
-    def fail(msg):
-        stats = t.jl.memory_read32(addr, len(USB_STATS))
-        print(" ".join(f"{k}={v:#x}" for k, v in zip(USB_STATS, stats)))
-        if not stats[1]:
-            print("no bus reset seen: is the T49's USB port connected to this PC?")
-        sys.exit(f"FAILED: {msg}")
 
+def open_port(wait):
+    """Open the T49's serial port in raw mode once it appears."""
     print("waiting for the serial port", flush=True)
     time.sleep(0.5)  # let a port from an earlier run disappear
-    deadline = time.time() + a.wait
+    deadline = time.time() + wait
     while not ((port := usb_tty()) and os.access(port, os.R_OK | os.W_OK)):
         if time.time() > deadline:
-            fail("no serial port" if not port else f"no permission to open {port}")
+            raise RuntimeError(f"no permission to open {port}" if port else "no serial port")
         time.sleep(0.2)
     fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     tty.setraw(fd)
     termios.tcflush(fd, termios.TCIOFLUSH)
+    return fd
+
+
+def read_for(fd, seconds, size=1 << 30):
+    got, end = bytearray(), time.time() + seconds
+    while len(got) < size and (left := end - time.time()) > 0:
+        if select.select([fd], [], [], left)[0]:
+            got += os.read(fd, 4096)
+    return bytes(got)
+
+
+def usb_fail(t, image, msg):
+    stats = t.jl.memory_read32(symbol(image, "usb_stats"), len(USB_STATS))
+    print(" ".join(f"{k}={v:#x}" for k, v in zip(USB_STATS, stats)))
+    if not stats[1]:
+        print("no bus reset seen: is the T49's USB port connected to this PC?")
+    sys.exit(f"FAILED: {msg}")
+
+
+def cmd_usbtest(a):
+    """Run the USB echo image from RAM and check the data."""
+    t = T49("usbecho.bin")
+    fail = lambda msg: usb_fail(t, "usbecho.elf", msg)
+    try:
+        fd = open_port(a.wait)
+    except RuntimeError as e:
+        fail(e)
     # Sizes around the 64-byte packet limit, then a bulk run.
     for size in (1, 7, 63, 64, 65, 128, 1000, 200_000):
         data, got, sent, t0 = os.urandom(size), bytearray(), 0, time.time()
@@ -290,9 +312,108 @@ def cmd_usbtest(a):
                 got += os.read(fd, 4096)
         if got != data:
             fail(f"{size} bytes: echoed data differs")
-    print(f"{port}: echo ok, {size / (time.time() - t0) / 1000:.0f} kB/s each way")
+    print(f"echo ok, {size / (time.time() - t0) / 1000:.0f} kB/s each way")
     os.close(fd)
     t.close()
+
+
+def cmd_bridgetest(a):
+    """Run the bridge on a simulated K-line: fast init, pacing, echo removal."""
+    t = T49("t49_sim.bin")
+    try:
+        fd = open_port(a.wait)
+    except RuntimeError as e:
+        usb_fail(t, "t49_sim.elf", e)
+    sim, stats = symbol("t49_sim.elf", "sim_stats"), symbol("t49_sim.elf", "kline_stats")
+    invert = lambda d: bytes(b ^ 0xFF for b in d)
+    start = bytes.fromhex("8141F18134")
+    ok = True
+
+    def check(what, good, detail=""):
+        nonlocal ok
+        ok &= bool(good)
+        print(f"{'ok    ' if good else 'FAILED'} {what} {detail}".rstrip())
+
+    def brk(on):
+        fcntl.ioctl(fd, TIOCSBRK if on else TIOCCBRK)
+
+    # As the Tech2 does it: 25 ms break, 25 ms pause, bytes about 6 ms apart.
+    brk(True); time.sleep(0.025); brk(False); time.sleep(0.025)
+    for b in start:
+        os.write(fd, bytes([b]))
+        time.sleep(0.006)
+    got = read_for(fd, 0.3)
+    low, high, _ = t.jl.memory_read32(sim, 3)
+    check("reply without echo", got == invert(start), got.hex(" "))
+    check("init low", abs(low - 25000) < 100, f"{low} us")
+    check("init high", 24900 < high < 30000, f"{high} us to the first byte")
+
+    # Sloppy host: stale byte first, data at once, break ended late.
+    os.write(fd, start); brk(True); os.write(fd, start); time.sleep(0.1); brk(False)
+    got = read_for(fd, 0.4)
+    low, high, _ = t.jl.memory_read32(sim, 3)
+    check("early bytes: init low", abs(low - 25000) < 100, f"{low} us")
+    check("early bytes: init high", 24900 < high < 25200, f"{high} us to the first byte")
+    print(f"       early bytes: reply {got.hex(' ')}")
+
+    data = os.urandom(200)
+    os.write(fd, data)
+    got = read_for(fd, 3, len(data)) + read_for(fd, 0.1)
+    gap = t.jl.memory_read32(sim, 3)[2]
+    check("200 bytes at once", got == invert(data), f"got {len(got)}")
+    check("gap between bytes", 4990 <= gap < 5200, f"{gap} us minimum")
+
+    inits, tx, rx, none, bad = t.jl.memory_read32(stats, 5)
+    check("counters", inits == 2 and not none and not bad,
+          f"inits={inits} tx={tx} rx={rx} no_echo={none} bad_echo={bad}")
+    os.close(fd)
+    t.close()
+    if not ok:
+        sys.exit("bridge test FAILED")
+
+
+def cmd_linetest(a):
+    """Run the real firmware from RAM with 12 V on J13 and nothing else on K."""
+    t = T49("t49_ram.bin")
+    try:
+        fd = open_port(a.wait)
+    except RuntimeError as e:
+        usb_fail(t, "t49_ram.elf", e)
+    stats = symbol("t49_ram.elf", "kline_stats")
+    k = lambda: t.r32(GPIO["A"] + 8) >> 10 & 1  # PA10 follows the line
+    ok = True
+
+    def check(what, good, detail=""):
+        nonlocal ok
+        ok &= bool(good)
+        print(f"{'ok    ' if good else 'FAILED'} {what} {detail}".rstrip())
+
+    check("K released at idle", all(k() for _ in range(50)))
+
+    # Watch the pulse over SWD: good to about a millisecond.
+    fcntl.ioctl(fd, TIOCSBRK)
+    t0, prev, edges = time.perf_counter(), 1, []
+    while (now := time.perf_counter()) - t0 < 0.1:
+        if (level := k()) != prev:
+            edges.append((now, level))
+            prev = level
+    fcntl.ioctl(fd, TIOCCBRK)
+    low = (edges[1][0] - edges[0][0]) * 1000 if len(edges) == 2 else 0
+    check("init pulse", 23 < low < 27, f"{low:.1f} ms low, {len(edges)} edges")
+
+    # Every byte must come back from the line; the firmware removes the echo.
+    data = bytes.fromhex("8141F18134") + bytes(range(256))
+    os.write(fd, data)
+    got = read_for(fd, len(data) * 0.0065 + 0.5)
+    inits, tx, rx, none, bad = t.jl.memory_read32(stats, 5)
+    check("bytes read back from K", tx == len(data) and not none and not bad,
+          f"tx={tx} no_echo={none} bad_echo={bad}")
+    check("nothing else received", not got and not rx, got[:16].hex(" "))
+    check("one init", inits == 1, f"inits={inits}")
+    os.close(fd)
+    t.close()
+    if not ok:
+        sys.exit("line test FAILED")
 
 
 def main():
@@ -315,8 +436,11 @@ def main():
     s.add_argument("level", type=int, choices=(0, 1))
     s.add_argument("--seconds", type=float, default=2)
     add("run", cmd_run, "run the firmware from RAM with its log").add_argument("--seconds", type=float)
-    s = add("usbtest", cmd_usbtest, "run the firmware from RAM and test its serial port")
-    s.add_argument("--wait", type=float, default=60, help="seconds to wait for the cable")
+    for name, fn, text in (("usbtest", cmd_usbtest, "test the USB serial port with an echo image"),
+                           ("bridgetest", cmd_bridgetest, "test the bridge on a simulated K-line"),
+                           ("linetest", cmd_linetest, "test the real K-line (12 V on J13, no car)")):
+        s = add(name, fn, text)
+        s.add_argument("--wait", type=float, default=20, help="seconds to wait for the cable")
     a = ap.parse_args()
     a.fn(a)
 

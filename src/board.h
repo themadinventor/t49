@@ -1,7 +1,20 @@
 /* T49 board wiring. See docs/hardware.md for how sure we are of each pin. */
 #ifndef BOARD_H
 #define BOARD_H
+#include <stdbool.h>
 #include "mm32f103.h"
+
+/* Clock, LEDs, log, timers and USB. Returns false if the crystal failed, in
+ * which case USB stays off and the red LED is lit. */
+bool board_init(void);
+/* Call from the main loop: heartbeat and USB status LEDs. */
+void board_poll(void);
+void led(unsigned pin, bool on);
+extern volatile uint32_t board_ms;
+
+/* Free-running cycle counter; wraps every 89 s, so only compare differences. */
+#define CYCLES_PER_US 48u
+static inline uint32_t cycles(void) { return DWT_CYCCNT; }
 
 #define HSE_HZ 8000000u
 
@@ -21,6 +34,12 @@
 #define BTN_SCROLL_PIN 2
 #define BTN_FN_PORT GPIOD
 #define BTN_FN_PIN 2
+
+/* K-line on UART1. TX goes through a comparator and Q18, RX comes from a
+ * comparator. PA8 (L-line, polarity unknown) is left as an input. */
+#define KLINE_PORT GPIOA
+#define KLINE_TX 9
+#define KLINE_RX 10
 
 /* W25Q64 SPI flash: SPI1 pins, but chip select is on PB12. The board does not
  * pull CS up, so firmware must drive it high early. */

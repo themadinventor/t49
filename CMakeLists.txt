@@ -4,7 +4,8 @@ project(t49 C)
 set(CMAKE_C_STANDARD 11)
 set(CPU -mcpu=cortex-m3 -mthumb)
 
-add_library(common OBJECT src/startup.c src/clock.c src/rtt.c)
+add_library(common OBJECT src/startup.c src/clock.c src/rtt.c
+    src/board.c src/usb_cdc.c)
 target_include_directories(common PUBLIC include src)
 target_compile_options(common PUBLIC ${CPU} -g3 -Wall -Wextra -Wshadow
     -ffunction-sections -fdata-sections -ffreestanding)
@@ -23,9 +24,11 @@ function(t49_image name script)
       COMMAND ${CMAKE_SIZE} ${name}.elf)
 endfunction()
 
-set(APP src/main.c src/usb_cdc.c)
-t49_image(t49 flash.ld ${APP})                # the firmware
-t49_image(t49_ram ram.ld ${APP})              # same, runs from RAM for testing
+set(APP src/main.c src/kline.c)
+t49_image(t49 flash.ld ${APP} src/kline_hal.c)      # the firmware
+t49_image(t49_ram ram.ld ${APP} src/kline_hal.c)    # same, runs from RAM for testing
+t49_image(t49_sim ram.ld ${APP} tools/sim/kline_hal_sim.c) # with a simulated K-line
+t49_image(usbecho ram.ld tools/usbecho/usbecho.c)   # USB test
 t49_image(probe ram.ld tools/probe/probe.c)   # hardware bring-up helper, RAM only
 
 add_custom_target(flash

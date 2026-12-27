@@ -1,8 +1,17 @@
 # t49
 
 Open source firmware for the T49 OBD tool. The goal is a USB bridge to a PC,
-starting with K-line. So far it has a USB serial port that echoes, and an
-RTT log.
+starting with K-line. The USB serial port and the bridge logic work against a
+simulated line; the real K-line pins are not mapped yet.
+
+## The serial port
+
+- Bytes are sent on the K-line at 10400 baud whatever speed the port is set to,
+  at least 5 ms apart.
+- Only the ECU's bytes come back. The line's echo of our own bytes is removed.
+- Starting a serial break (`TIOCSBRK`) makes a KWP2000 fast init pulse: exactly
+  25 ms low and 25 ms high. Bytes sent meanwhile wait until it is over. When the
+  break ends does not matter.
 
 ## Build
 
@@ -20,7 +29,9 @@ from the car first**: `scan`, `watch` and `set` can switch the OBD line drivers.
     .venv/bin/python tools/t49.py info             # clock and SPI flash check
     .venv/bin/python tools/t49.py dump out.bin     # back up the SPI flash, ~3 min
     .venv/bin/python tools/t49.py run              # run the firmware from RAM with its log
-    .venv/bin/python tools/t49.py usbtest          # run it and test the USB serial port
+    .venv/bin/python tools/t49.py usbtest          # test the USB serial port
+    .venv/bin/python tools/t49.py bridgetest       # test the bridge on a simulated line
+    .venv/bin/python tools/t49.py linetest         # test the real K-line: 12 V, no car
     .venv/bin/python tools/t49.py watch            # print pins as they change
     .venv/bin/python tools/t49.py scan             # classify pins
     .venv/bin/python tools/t49.py set PB13 1       # drive one pin for 2 s

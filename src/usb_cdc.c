@@ -22,7 +22,7 @@ static const uint8_t cfg_desc[CFG_LEN] = {
     9, 4, 0, 0, 1, 2, 2, 1, 0,                     /* CDC control interface */
     5, 0x24, 0, LE16(0x0110),                      /* header */
     5, 0x24, 1, 0, 1,                              /* call management */
-    4, 0x24, 2, 2,                                 /* ACM: line coding */
+    4, 0x24, 2, 6,                                 /* ACM: line coding, break */
     5, 0x24, 6, 0, 1,                              /* union */
     7, 5, 0x80 | EP_NOTIFY, 3, LE16(8), 255,
     9, 4, 1, 0, 2, 0x0A, 0, 0, 0,                  /* CDC data interface */
@@ -43,6 +43,7 @@ static RING(1024) tx;
 volatile struct usb_stats usb_stats;
 
 static volatile uint8_t config;
+static volatile bool break_req;
 static bool tx_zlp; /* last packet was full: end the transfer with an empty one */
 static uint8_t line_coding[7] = {LE16(0xC200), 1, 0, 0, 0, 8}; /* 115200 8N1 */
 
@@ -131,7 +132,11 @@ static void on_setup(void)
     case 0x0005: /* SET_ADDRESS: the hardware picks up the address itself */
     case 0x010B: /* SET_INTERFACE */
     case 0x2122: /* SET_CONTROL_LINE_STATE */
-    case 0x2123: /* SEND_BREAK */
+        ctl_reply(0, 0, 0);
+        return;
+    case 0x2123: /* SEND_BREAK: FFFF starts, 0 ends, others are a time in ms */
+        if (s[2] | s[3])
+            break_req = true;
         ctl_reply(0, 0, 0);
         return;
     case 0x0009: /* SET_CONFIGURATION */
@@ -219,6 +224,7 @@ static void rx_pump(void)
 static void core_setup(void)
 {
     config = 0;
+    break_req = false;
     tx_zlp = false;
     tx.r = tx.w;
     ctl.in_busy = false;
@@ -301,6 +307,14 @@ void usb_init(void)
 }
 
 bool usb_ready(void) { return config != 0; }
+
+bool usb_take_break(void)
+{
+    if (!break_req)
+        return false;
+    break_req = false;
+    return true;
+}
 
 static uint32_t irq_off(void)
 {

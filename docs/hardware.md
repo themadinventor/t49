@@ -31,6 +31,9 @@ Its boot ROM only supports UART1 (PA9/PA10), not USB.
 | PC0-PC15 | TFT data (some may be control lines) | Manual |
 | PA11 / PA12 | USB D- / D+ | Measured |
 | PB8 / PB9 | CAN RX / TX | Guess |
+| PA10 | K-line receive (UART1 RX), from LM339 pin 13 | Manual |
+| PA9 | K-line transmit (UART1 TX), through the LM339 to Q18. High releases K | Manual |
+| PA8 | L-line drive, through Q12, Q14 and Q13. Polarity unknown | Guess |
 
 Buttons are active low with external pull-ups.
 
@@ -47,7 +50,41 @@ Conditions: J-Link attached, no car, MCU pins as inputs.
   flash was selected at the time)
 - Follow the pull: everything else on ports A-C. PB9 floats high, the rest low.
 
-The K-line pins are probably among PA0-PA4, PA8-PA10 and PB0.
+PA0-PA4 and PB0 are still unidentified.
+
+## K-line
+
+- Q18 is connected to K (measured). Marking looks like `W1A`, an NPN, so
+  probably the transmit driver. Its base is driven from PA9 (UART1 TX) through the
+  LM339: PA9 goes to pin 8 (measured), the - input of the comparator with output
+  pin 14. So PA9 high turns Q18 off and releases K, as a UART needs
+  (confirmed with 12 V on J13). Always drive PA9: left floating with 12 V
+  connected, it lets Q18 pull K low.
+- K also goes through 10k to LM339 pin 11 (measured), the + input of the
+  comparator with output pin 13. By the datasheet pinout, pin 13 then follows K
+  without inverting. Pin 13 goes to PA10, UART1 RX (measured). Pin 10 sets
+  the threshold.
+- K and L each have a fixed 1.5k pull-up to +12 V, after diode D8 (measured).
+- Q13 is connected to L (measured); presumably its transmit driver.
+- L idles at 11.5 V with PA8 undriven, so L is released then (measured).
+- PA8 probably drives Q13 through Q12 and Q14. PA8 is held high by the
+  board when the MCU pin is an input. The level that pulls L low has not been measured; the firmware leaves
+  PA8 as an input.
+
+## J13 OBD cable
+
+Traced by hand from the OBD plug. OBD pin numbers are the standard ones.
+
+| J13 | Wire | Signal | OBD pin |
+| --- | --- | --- | --- |
+| 1 | purple | CAN-H | 6 |
+| 2 | blue | CAN-L | 14 |
+| 3 | brown | Ground | 4 / 5 |
+| 4 | green | +12 V battery | 16 |
+| 5 | yellow | L-line | 15 |
+| 6 | red | K-line | 7 |
+| 7 | black | J1850 bus + | 2 |
+| 8 | orange | J1850 bus - | 10 |
 
 ## J16 debug header
 
