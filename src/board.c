@@ -23,6 +23,12 @@ bool board_init(void)
     SF_CS_PORT->BSRR = 1u << SF_CS;
     gpio_mode(SF_CS_PORT, SF_CS, PIN_OUT_2M);
 
+    /* J1850 off. Left floating, PA3 pulls J1850 - low. */
+    J1850_PORT->BSRR = 1u << J1850_P_HIGH | 1u << J1850_P_MID | 1u << (J1850_N_LOW + 16);
+    gpio_mode(J1850_PORT, J1850_P_HIGH, PIN_OUT_2M);
+    gpio_mode(J1850_PORT, J1850_P_MID, PIN_OUT_2M);
+    gpio_mode(J1850_PORT, J1850_N_LOW, PIN_OUT_2M);
+
     KLINE_PORT->BSRR = 1u << KLINE_TX; /* left floating, it can pull K low */
     gpio_mode(KLINE_PORT, KLINE_TX, PIN_OUT_2M);
 

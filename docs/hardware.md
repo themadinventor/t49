@@ -27,10 +27,17 @@ Its boot ROM only supports UART1 (PA9/PA10), not USB.
 | PB1 | ENTER/EXIT button | Measured |
 | PB2 | SCROLL button (also the BOOT1 strap) | Measured |
 | PD2 | Fn button | Measured |
-| PB11 | unknown, externally pulled up | - |
+| PB11 | USB cable detect: high with USB plugged in, low with only 12 V | Measured |
 | PC0-PC15 | TFT data (some may be control lines) | Manual |
 | PA11 / PA12 | USB D- / D+ | Measured |
-| PB8 / PB9 | CAN RX / TX | Guess |
+| PB8 / PB9 | CAN RX / TX. PB8 follows a pulse on PB9 | Measured |
+| PA0 | J1850 + transmit, high level (VPW?). Low = on; off when high or floating | Measured |
+| PA4 | J1850 + transmit, lower level (PWM?). Low = on; off when high or floating | Measured |
+| PA3 | J1850 - transmit, controls Q5. High or floating pulls it to 0 V, low releases it to 5 V, so hold it low | Measured |
+| PA1 | J1850 VPW receive, from LM339 pin 1. High when bus + is above a threshold | Manual |
+| PA2 | J1850 PWM receive, from LM339 pin 2. High when bus + is above bus - | Manual |
+| PB0 | follows the J13 supply: high at 10 V and above, low near 0 V. Supply detect? | Guess |
+| PA15, PB3-PB7 | not driven by the board; display control lines? | Guess |
 | PA10 | K-line receive (UART1 RX), from LM339 pin 13 | Manual |
 | PA9 | K-line transmit (UART1 TX), through the LM339 to Q18. High releases K | Manual |
 | PA8 | L-line drive, through Q12, Q14 and Q13. Polarity unknown | Guess |
@@ -50,7 +57,27 @@ Conditions: J-Link attached, no car, MCU pins as inputs.
   flash was selected at the time)
 - Follow the pull: everything else on ports A-C. PB9 floats high, the rest low.
 
-PA0-PA4 and PB0 are still unidentified.
+### Analog readings (12 V on J13, no car)
+
+| Pin | Voltage | Source resistance, estimated from the internal pulls |
+| --- | --- | --- |
+| PA0 | 1.52 V | about 4-5k |
+| PA3 | 1.11 V | about 2-3k |
+| PA4 | 1.51 V | about 4-5k |
+| PA1, PA2 | 0.04 V | very low |
+
+PA0, PA3 and PA4 are transistor controls, not sense inputs (see J1850 below);
+these are the levels they float at. They do not depend on the 12 V supply. No
+pin that measures the battery voltage has been found.
+
+When the supply was turned down to 0 V, PB0 went low first, then K receive
+(PA10); the voltages were not noted.
+
+The CAN transceiver releases the bus about 1 ms after PB9 is held low (its
+stuck-transmit protection), and it works without setting any standby pin.
+
+The display never drove port C, with any one to three of PA15 and PB3-PB7 low.
+Its read strobe may be tied off, or some control line is elsewhere.
 
 ## K-line
 
@@ -70,6 +97,41 @@ PA0-PA4 and PB0 are still unidentified.
 - PA8 probably drives Q13 through Q12 and Q14. PA8 is held high by the
   board when the MCU pin is an input. The level that pulls L low has not been measured; the firmware leaves
   PA8 as an input.
+
+## LM339 (U2)
+
+Input and output pairs are from the datasheet pinout.
+
+| Output | - input | + input | Use |
+| --- | --- | --- | --- |
+| 1 → PA1 | 6: threshold | 7: J1850 + through 470R | J1850 VPW receive |
+| 2 → PA2 | 4: J1850 -, direct | 5: J1850 + through 1.5k | J1850 PWM receive (differential) |
+| 13 → PA10 | 10: threshold | 11: K through 10k | K receive |
+| 14 → Q18 base | 8: PA9 | 9: not traced, presumably a threshold | K transmit |
+
+The J1850 uses are inferred from these resistances, measured with power off:
+
+| LM339 pin | to J13 pin 7 (J1850 +) | to J13 pin 8 (J1850 -) |
+| --- | --- | --- |
+| 4 | 16k | 0R |
+| 5 | 1.5k | 15k |
+| 6 | 12k | 6.5k |
+| 7 | 470R | 17k |
+
+Q5 drives J1850 - and is controlled by PA3 (traced). J1850 + is driven
+by PA0 or PA4, found by driving them and watching the receivers:
+
+| PA3 (bus -) | PA0 / PA4 (bus +) | PA1 (VPW) | PA2 (PWM) |
+| --- | --- | --- | --- |
+| 0: released | both off | 0 | 0 |
+| 0: released | PA4 on | 0 | 0 |
+| 0: released | PA0 on | 1 | 1 |
+| 1: low | both off | 0 | 0 |
+| 1: low | PA4 on | 0 | 1 |
+| 1: low | PA0 on | 1 | 1 |
+
+So PA4 gives less than PA1's threshold and less than the released bus - level.
+The two J1850 + voltages have not been measured.
 
 ## J13 OBD cable
 

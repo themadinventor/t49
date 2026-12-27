@@ -35,6 +35,12 @@ static inline uint32_t cycles(void) { return DWT_CYCCNT; }
 #define BTN_FN_PORT GPIOD
 #define BTN_FN_PIN 2
 
+/* J1850 transmit, unused so far but wired to the OBD plug. */
+#define J1850_PORT GPIOA
+#define J1850_P_HIGH 0 /* low drives J1850 + to its high level */
+#define J1850_N_LOW 3  /* high pulls J1850 - low */
+#define J1850_P_MID 4  /* low drives J1850 + to a lower level */
+
 /* K-line on UART1. TX goes through a comparator and Q18, RX comes from a
  * comparator. PA8 (L-line, polarity unknown) is left as an input. */
 #define KLINE_PORT GPIOA
