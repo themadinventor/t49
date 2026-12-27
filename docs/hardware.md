@@ -37,7 +37,7 @@ Its boot ROM only supports UART1 (PA9/PA10), not USB.
 | PA3 | J1850 - transmit, controls Q5. High or floating pulls it to 0 V, low releases it to 5 V, so hold it low | Measured |
 | PA1 | J1850 VPW receive, from LM339 pin 1. High when bus + is above a threshold | Manual |
 | PA2 | J1850 PWM receive, from LM339 pin 2. High when bus + is above bus - | Manual |
-| PB0 | high with 10 V or more on J13, low near 0 V. 12 V detect, or L receive (L is pulled up to 12 V) | Guess |
+| PB0 | high with 10 V or more on J13, low near 0 V. 12 V detect: shorting L to ground does not change it | Measured |
 | PA15, PB3, PB4 | JTAG pins on J16. Not display RD, WR, D/C or reset; no other use found | Guess |
 | PA10 | K-line receive (UART1 RX), from LM339 pin 13 | Manual |
 | PA9 | K-line transmit (UART1 TX), through the LM339 to Q18. High releases K | Manual |
@@ -104,6 +104,7 @@ edge of the screen and row 319 at the left.
 - K and L each have a fixed 1.5k pull-up to +12 V, after diode D8 (measured).
 - Q13 is connected to L (measured); presumably its transmit driver.
 - L idles at 11.5 V with PA8 undriven, so L is released then (measured).
+- Shorting L to ground changed neither PA8 nor PB0, so neither reads L.
 - PA8 probably drives Q13 through Q12 and Q14. PA8 is held high by the
   board when the MCU pin is an input. The level that pulls L low has not been measured; the firmware leaves
   PA8 as an input.
