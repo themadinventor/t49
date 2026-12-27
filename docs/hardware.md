@@ -28,19 +28,20 @@ Its boot ROM only supports UART1 (PA9/PA10), not USB.
 | PB2 | SCROLL button (also the BOOT1 strap) | Measured |
 | PD2 | Fn button | Measured |
 | PB11 | USB cable detect: high with USB plugged in, low with only 12 V | Measured |
-| PC0-PC15 | TFT data (some may be control lines) | Manual |
+| PC0-PC15 | Display D0-D15, in order | Measured |
+| PB5 / PB6 / PB7 | Display RD / WR / D/C (high = data) | Measured |
 | PA11 / PA12 | USB D- / D+ | Measured |
 | PB8 / PB9 | CAN RX / TX. PB8 follows a pulse on PB9 | Measured |
-| PA0 | J1850 + transmit, high level (VPW?). Low = on; off when high or floating | Measured |
-| PA4 | J1850 + transmit, lower level (PWM?). Low = on; off when high or floating | Measured |
+| PA0 | J1850 + transmit, 9 V unloaded (VPW). Low = on; off when high or floating | Measured |
+| PA4 | J1850 + transmit, 3.75 V unloaded (PWM). Low = on; off when high or floating | Measured |
 | PA3 | J1850 - transmit, controls Q5. High or floating pulls it to 0 V, low releases it to 5 V, so hold it low | Measured |
 | PA1 | J1850 VPW receive, from LM339 pin 1. High when bus + is above a threshold | Manual |
 | PA2 | J1850 PWM receive, from LM339 pin 2. High when bus + is above bus - | Manual |
-| PB0 | follows the J13 supply: high at 10 V and above, low near 0 V. Supply detect? | Guess |
-| PA15, PB3-PB7 | not driven by the board; display control lines? | Guess |
+| PB0 | high with 10 V or more on J13, low near 0 V. 12 V detect, or L receive (L is pulled up to 12 V) | Guess |
+| PA15, PB3, PB4 | JTAG pins on J16. Not display RD, WR, D/C or reset; no other use found | Guess |
 | PA10 | K-line receive (UART1 RX), from LM339 pin 13 | Manual |
 | PA9 | K-line transmit (UART1 TX), through the LM339 to Q18. High releases K | Manual |
-| PA8 | L-line drive, through Q12, Q14 and Q13. Polarity unknown | Guess |
+| PA8 | L-line drive, through Q12, Q14 and Q13? Open: L stays high whether PA8 is low, high or floating | Guess |
 
 Buttons are active low with external pull-ups.
 
@@ -76,8 +77,17 @@ When the supply was turned down to 0 V, PB0 went low first, then K receive
 The CAN transceiver releases the bus about 1 ms after PB9 is held low (its
 stuck-transmit protection), and it works without setting any standby pin.
 
-The display never drove port C, with any one to three of PA15 and PB3-PB7 low.
-Its read strobe may be tied off, or some control line is elsewhere.
+## Display
+
+ST7789V controller (ID `85 85 52`), 16-bit 8080 bus, 240x320, soldered at J15.
+Found by sending it read commands and checking the answers; all 16 data lines
+passed a pixel write and read-back. It answers without any chip select and none
+of PA15, PB3 and PB4 resets it, so CS and reset are probably wired on the board;
+use the software reset command. The backlight is on
+without the firmware doing anything; no pin that controls it has been found.
+
+Colour bars were confirmed by eye. With MADCTL 0, row 0 is at the right-hand
+edge of the screen and row 319 at the left.
 
 ## K-line
 
@@ -130,8 +140,10 @@ by PA0 or PA4, found by driving them and watching the receivers:
 | 1: low | PA4 on | 0 | 1 |
 | 1: low | PA0 on | 1 | 1 |
 
-So PA4 gives less than PA1's threshold and less than the released bus - level.
-The two J1850 + voltages have not been measured.
+Measured on J13 pin 7 with nothing else on the bus: 3.75 V with PA4 on, 9 V with
+PA0 on (supply voltage not noted). So PA1's threshold is between those two. SAE
+J1850 allows about 6.25-8 V for VPW, so check whether the 9 V follows the supply
+and how far it drops under load before using VPW on a car.
 
 ## J13 OBD cable
 
