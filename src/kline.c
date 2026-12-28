@@ -2,7 +2,6 @@
 #include "board.h"
 #include "kline_hal.h"
 #include "trace.h"
-#include "usb_cdc.h"
 
 #define US(x) ((x) * CYCLES_PER_US)
 #define INIT_HALF US(25000u)   /* fast init: 25 ms low, 25 ms high */
@@ -16,6 +15,7 @@ static uint32_t t_edge;   /* start of the current init phase */
 static uint32_t t_tx;     /* start of the byte being sent, or end of the last */
 static bool tx_busy;      /* sent a byte, waiting for its echo */
 static uint8_t tx_byte;
+static bool is_low;       /* by kline_low() */
 
 void kline_init(void)
 {
@@ -24,10 +24,26 @@ void kline_init(void)
     t_tx = cycles();
 }
 
-static void start_fast_init(void)
+void kline_abort(void)
 {
-    uint8_t junk[16];
-    while (usb_read(USB_BRIDGE, junk, sizeof junk)) {} /* left over from before */
+    kline_hal_low(false);
+    is_low = tx_busy = false;
+    state = RUN;
+    t_tx = cycles();
+}
+
+void kline_low(bool low)
+{
+    if (low == is_low)
+        return;
+    kline_hal_low(low);
+    is_low = low;
+    tx_busy = false;
+    trace_add(low ? TRACE_LOW : TRACE_HIGH, 0);
+}
+
+void kline_fast_init(void)
+{
     kline_hal_low(true);
     t_edge = cycles();
     tx_busy = false;
@@ -36,33 +52,29 @@ static void start_fast_init(void)
     trace_add(TRACE_LOW, 0);
 }
 
-static void poll_rx(void)
+bool kline_read(uint8_t *b)
 {
-    uint8_t b;
-    while (kline_hal_rx(&b)) {
+    while (kline_hal_rx(b)) {
         if (state != RUN)
             continue; /* our own pulse */
         if (tx_busy) {
             tx_busy = false;
             t_tx = cycles();
-            if (b != tx_byte) { /* collision or line fault */
+            if (*b != tx_byte) { /* collision or line fault */
                 kline_stats.bad_echo++;
-                trace_add(TRACE_BAD_ECHO, b);
+                trace_add(TRACE_BAD_ECHO, *b);
             }
             continue;
         }
         kline_stats.rx++;
-        trace_add(TRACE_RX, b);
-        usb_write(USB_BRIDGE, &b, 1);
+        trace_add(TRACE_RX, *b);
+        return true;
     }
+    return false;
 }
 
-void kline_poll(void)
+bool kline_ready(void)
 {
-    if (usb_take_break())
-        start_fast_init();
-    poll_rx();
-
     uint32_t now = cycles();
     switch (state) {
     case INIT_LOW:
@@ -72,10 +84,10 @@ void kline_poll(void)
             state = INIT_HIGH;
             trace_add(TRACE_HIGH, 0);
         }
-        return;
+        return false;
     case INIT_HIGH:
         if (now - t_edge < INIT_HALF)
-            return;
+            return false;
         state = RUN;
         trace_add(TRACE_RUN, 0);
         t_tx = now - TX_GAP; /* the first byte may follow at once */
@@ -86,17 +98,21 @@ void kline_poll(void)
 
     if (tx_busy) {
         if (now - t_tx < ECHO_TIMEOUT)
-            return;
+            return false;
         tx_busy = false;
         t_tx = now;
         kline_stats.no_echo++;
         trace_add(TRACE_NO_ECHO, tx_byte);
     }
-    if (now - t_tx >= TX_GAP && usb_read(USB_BRIDGE, &tx_byte, 1)) {
-        tx_busy = true;
-        t_tx = now;
-        kline_stats.tx++;
-        kline_hal_tx(tx_byte);
-        trace_add(TRACE_TX, tx_byte);
-    }
+    return now - t_tx >= TX_GAP;
+}
+
+void kline_send(uint8_t b)
+{
+    tx_byte = b;
+    tx_busy = true;
+    t_tx = cycles();
+    kline_stats.tx++;
+    kline_hal_tx(b);
+    trace_add(TRACE_TX, b);
 }

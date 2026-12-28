@@ -97,7 +97,7 @@ static void handle(void)
     case CMD_DATA:
         if (arg >= total || arg % FLASH_PAGE) { /* also: no START */
             fail(ST_BAD_ARG);
-        } else if (!flash_write_page(arg, req.b + 12)) {
+        } else if (!flash_write_page(arg, req.b + 12, FLASH_PAGE)) {
             fail(ST_FLASH);
         } else {
             screen_progress(arg + FLASH_PAGE, total);

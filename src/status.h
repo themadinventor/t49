@@ -6,4 +6,6 @@ void status_init(void); /* after display_init() */
 /* Call from the main loop. Draws at most one character per call, so that it
  * does not upset the K-line timing. */
 void status_poll(void);
+/* Draw one character cell again after something covered it. Not for row 0. */
+void status_restore(unsigned col, unsigned row);
 #endif

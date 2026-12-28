@@ -10,9 +10,10 @@ static void wait(void)
     while (FLASH_SR & FLASH_SR_BSY) {}
 }
 
-bool flash_write_page(uint32_t offset, const uint8_t *data)
+bool flash_write_page(uint32_t offset, const void *src, uint32_t len)
 {
-    if (offset % FLASH_PAGE || offset >= APP_MAX)
+    const uint8_t *data = src;
+    if (offset % FLASH_PAGE || offset >= APP_MAX || len > FLASH_PAGE || len % 2)
         return false;
     volatile uint16_t *dst = (volatile uint16_t *)(APP_BASE + offset);
 
@@ -27,13 +28,13 @@ bool flash_write_page(uint32_t offset, const uint8_t *data)
     FLASH_CR = FLASH_CR_PER | FLASH_CR_STRT;
     wait();
     FLASH_CR = FLASH_CR_PG;
-    for (uint32_t i = 0; i < FLASH_PAGE; i += 2) {
+    for (uint32_t i = 0; i < len; i += 2) {
         dst[i / 2] = (uint16_t)(data[i] | data[i + 1] << 8);
         wait();
     }
     FLASH_CR = FLASH_CR_LOCK;
 
-    for (uint32_t i = 0; i < FLASH_PAGE; i += 2)
+    for (uint32_t i = 0; i < len; i += 2)
         if (dst[i / 2] != (uint16_t)(data[i] | data[i + 1] << 8))
             return false;
     return true;

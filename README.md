@@ -23,6 +23,8 @@ K-line, with the diagnostic software running on the PC.
 - **K-line bridge**: a USB serial port to the car at 10400 baud, with the line's
   echo removed
 - **KWP2000 fast init**, timed by the firmware and started by a serial break
+- **[ELM327 mode](docs/elm327.md)**, for software that expects an ELM327. Selected
+  with the buttons or the debug shell, and remembered
 - **Debug shell** on a second serial port, with counters and a K-line trace
 - **Status screen** showing USB, 12 V and K-line activity
 - **Updates over USB**, with a bootloader that survives interrupted updates
@@ -33,7 +35,8 @@ K-line, with the diagnostic software running on the PC.
 | --- | --- |
 | USB serial ports, display, buttons, LEDs | Working or mapped, see [hardware](docs/hardware.md) |
 | K-line, KWP2000 fast init | Implemented |
-| L-line, 5-baud init | Not implemented |
+| ELM327 mode, 5-baud init | Implemented, tested only on a simulated ECU |
+| L-line | Not implemented |
 | CAN, J1850 | Pins mapped, no firmware support |
 
 ## Quick start
@@ -70,6 +73,7 @@ display. The parts, pinout and circuits are described in
 | | |
 | --- | --- |
 | [Usage](docs/usage.md) | The K-line port, the debug shell and the display |
+| [ELM327 mode](docs/elm327.md) | Supported commands and differences from an ELM327 |
 | [Building](docs/building.md) | Requirements and build outputs |
 | [Flashing and updating](docs/flashing.md) | First installation, USB updates and recovery |
 | [Testing and bring-up](docs/testing.md) | `tools/t49.py`: hardware tests and pin probing |

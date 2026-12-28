@@ -1,7 +1,9 @@
 #include "status.h"
+#include <string.h>
 #include "board.h"
 #include "display.h"
 #include "kline.h"
+#include "mode.h"
 #include "usb_cdc.h"
 #include "version.h"
 
@@ -70,7 +72,7 @@ static void refresh(void)
     else
         set(SUPPLY, "no", GREY);
 
-    set(MODE, KLINE_MODE, WHITE);
+    set(MODE, mode_name(mode_get()), WHITE);
     set_count(SENT, kline_stats.tx, WHITE);
     set_count(RECEIVED, kline_stats.rx, WHITE);
     set_count(INITS, kline_stats.inits, WHITE);
@@ -92,6 +94,27 @@ void status_init(void)
     display_text(VALUE_COL + VALUE_LEN, layout[SENT].row, "bytes", GREY, BLACK);
     display_text(VALUE_COL + VALUE_LEN, layout[RECEIVED].row, "bytes", GREY, BLACK);
     refresh();
+}
+
+void status_restore(unsigned col, unsigned row)
+{
+    char c = ' ';
+    for (unsigned f = 0; f < FIELDS; f++) {
+        if (layout[f].row != row)
+            continue;
+        const char *s = layout[f].label;
+        unsigned start = LEFT;
+        if (col >= VALUE_COL + VALUE_LEN) {
+            s = f == SENT || f == RECEIVED ? "bytes" : "";
+            start = VALUE_COL + VALUE_LEN;
+        } else if (col >= VALUE_COL) {
+            field[f].shown[col - VALUE_COL] = 0; /* status_poll() draws it */
+            return;
+        }
+        if (col >= start && col - start < strlen(s))
+            c = s[col - start];
+    }
+    display_char(col, row, c, GREY, BLACK);
 }
 
 void status_poll(void)

@@ -29,6 +29,17 @@ Run a command with `.venv/bin/python tools/t49.py <command>`.
 | `bridgetest` | Test the bridge on a simulated K-line |
 | `linetest` | Test the installed firmware on the real K-line, over USB. Needs 12 V on J13; no car and no J-Link |
 
+`linetest` switches to raw mode and back.
+
+ELM327 mode has its own test, which needs only a C compiler. It runs the firmware's
+code on the PC against a simulated ECU that checks the timing:
+
+```sh
+tests/run.sh
+```
+
+It is not part of the images that run from RAM, which have no room for it.
+
 ## Hardware probing
 
 | Command | Action |

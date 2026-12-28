@@ -62,5 +62,6 @@ can do it. If no update follows within 30 s, the firmware starts again.
 
 - The bootloader takes the first 8K of flash and can't update itself; that needs
   a J-Link. So does going back to a build from before the bootloader.
+- The last 1K of flash holds the [mode](usage.md#modes). Updates leave it alone.
 - Loading `t49.elf` with a debugger leaves out the CRC, so use `t49.bin`.
 - The update protocol is described in [`boot/main.c`](../boot/main.c).
