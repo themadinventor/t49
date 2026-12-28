@@ -1,8 +1,12 @@
 # Building
 
+GitHub Actions builds every pull request and publishes every change to `master`
+as a [release](https://github.com/themadinventor/t49/releases), so you only need
+this to change the firmware.
+
 ## Requirements
 
-- `arm-none-eabi-gcc` with newlib
+- `arm-none-eabi-gcc` with newlib. Releases use Arm's 9-2020-q2-update
 - CMake 3.21 or later, and Ninja
 - Python 3
 

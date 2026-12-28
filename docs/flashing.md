@@ -1,5 +1,9 @@
 # Flashing and updating
 
+Each [release](https://github.com/themadinventor/t49/releases) has a ready-made
+firmware, `t49.bin`, and bootloader, `boot.bin`. You can also
+[build them yourself](building.md).
+
 ## First installation
 
 This needs a J-Link, connected to the [J16 debug header](hardware.md#j16-debug-header).
@@ -13,7 +17,13 @@ This needs a J-Link, connected to the [J16 debug header](hardware.md#j16-debug-h
 cmake --build build --target flash
 ```
 
-It writes both the USB bootloader and the firmware.
+It builds and writes both the USB bootloader and the firmware. To write a release
+instead, run this in the folder with its two files, with the path to your checkout:
+
+```sh
+JLinkExe -NoGui 1 -device MM32F103RBT -if SWD -speed 2000 -autoconnect 1 \
+    -ExitOnError 1 -CommandFile path/to/t49/tools/flash.jlink
+```
 
 ## Update over USB
 
@@ -21,7 +31,7 @@ No J-Link needed:
 
 ```sh
 cmake --build build --target update    # build and update
-tools/update.py firmware.bin           # or a given file
+tools/update.py t49.bin                # or a given file, such as a release
 ```
 
 `tools/update.py` runs on Linux and needs only plain Python 3. It restarts the T49

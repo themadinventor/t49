@@ -1,5 +1,7 @@
 # t49
 
+[![Build](https://github.com/themadinventor/t49/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/themadinventor/t49/actions/workflows/build.yml)
+
 **Open source firmware for the T49 handheld OBD tool, turning it into a USB
 K-line bridge for your PC.**
 
@@ -45,6 +47,9 @@ cmake --build build
 cmake --build build --target flash     # first time, with a J-Link
 cmake --build build --target update    # after that, over USB
 ```
+
+Ready-made builds are on the
+[releases page](https://github.com/themadinventor/t49/releases).
 
 Then connect the T49 to the PC and the car, and open the first of its two serial
 ports in your diagnostic software. See [Usage](docs/usage.md).
