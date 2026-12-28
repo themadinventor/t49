@@ -37,7 +37,8 @@ K-line, with the diagnostic software running on the PC.
 | --- | --- |
 | USB serial ports, display, buttons, LEDs | Working or mapped, see [hardware](docs/hardware.md) |
 | K-line, KWP2000 fast init | Implemented |
-| ELM327 mode, 5-baud init | Implemented, tested only on a simulated ECU |
+| ELM327 mode | Working, tested on one car |
+| 5-baud init | Implemented, tested only on a simulated ECU |
 | Reader mode | Working, tested on one car |
 | L-line | Not implemented |
 | CAN, J1850 | Pins mapped, no firmware support |
