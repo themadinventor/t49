@@ -5,10 +5,24 @@ The T49 shows up as two USB serial ports. On Linux, find them in
 
 | Port | Name ends in | Use |
 | --- | --- | --- |
-| First | `-if00` | K-line bridge |
+| First | `-if00` | K-line, in one of two modes |
 | Second | `-if02` | Debug shell |
 
-## K-line bridge
+## Modes
+
+| Mode | Use |
+| --- | --- |
+| Raw K-line | Bytes pass between the PC and the K-line, for software that speaks KWP2000 itself |
+| ELM327 | Text commands, for software that expects an ELM327. See [ELM327 mode](elm327.md) |
+
+To switch, press SCROLL. A popup shows the modes; SCROLL moves the selection,
+ENTER confirms and Fn cancels. Without a press it closes after 10 s. The debug
+shell's `mode raw` and `mode elm` do the same.
+
+The T49 remembers the mode when it loses power and through updates. It starts in
+raw mode the first time.
+
+## Raw K-line mode
 
 - Bytes are sent on the K-line at 10400 baud, at least 5 ms apart, whatever speed
   the port is set to. One odd setting
@@ -30,6 +44,8 @@ picocom /dev/serial/by-id/usb-t49_project_*-if02
 | --- | --- |
 | `help` | List the commands |
 | `status` | Show the firmware version, supply and K-line counters |
+| `mode` | Show the mode of the first port |
+| `mode raw`, `mode elm` | Switch it, and remember that |
 | `clear` | Zero the counters and forget the trace |
 | `trace` | Print the last 256 K-line events, with the milliseconds before each |
 | `trace on` | The same, then print new events as they happen |

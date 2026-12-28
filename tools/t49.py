@@ -428,6 +428,8 @@ def cmd_linetest(a):
 
     if status()["12 V"] != "1":
         sys.exit("FAILED: no 12 V on J13")
+    mode = status()["mode"]
+    shell(sh, "mode raw")
     shell(sh, "clear")
     check("K released at idle", all(status()["K level"] == "1" for _ in range(50)))
 
@@ -454,6 +456,7 @@ def cmd_linetest(a):
           f"sent={s['sent']} no_echo={s['no echo']} bad_echo={s['bad echo']}")
     check("nothing else received", not got and s["received"] == "0", got[:16].hex(" "))
     check("one init", s["inits"] == "1", f"inits={s['inits']}")
+    shell(sh, f"mode {mode}")
     os.close(fd)
     os.close(sh)
     if not ok:

@@ -4,6 +4,7 @@
 #include "board.h"
 #include "image.h"
 #include "kline.h"
+#include "mode.h"
 #include "trace.h"
 #include "usb_cdc.h"
 #include "version.h"
@@ -57,7 +58,7 @@ static bool print_status(unsigned n)
     case 1: put_field("uptime s   ", board_ms / 1000); break;
     case 2: put_field("12 V       ", pin(SUPPLY_DETECT_PORT, SUPPLY_DETECT_PIN)); break;
     case 3: put_field("K level    ", pin(KLINE_PORT, KLINE_RX)); break;
-    case 4: put("mode       " KLINE_MODE "\r\n"); break;
+    case 4: put("mode       "); put(mode_id(mode_get())); put("\r\n"); break;
     case 5: put_field("sent       ", kline_stats.tx); break;
     case 6: put_field("received   ", kline_stats.rx); break;
     case 7: put_field("inits      ", kline_stats.inits); break;
@@ -76,10 +77,22 @@ static void trace_start(bool keep_going)
     live = keep_going;
 }
 
+static void set_mode(enum mode m)
+{
+    bool saved = mode_set(m);
+    if (mode_get() != m)
+        put("not in this test image\r\n");
+    else if (!saved)
+        put("switched, but could not save it\r\n");
+}
+
 static void run(void)
 {
     if (!strcmp(line, "help")) {
         put("status     firmware, supply and K-line counters\r\n"
+            "mode       show the mode of the first port\r\n"
+            "mode raw   plain K-line bridge; remembered\r\n"
+            "mode elm   ELM327 emulation; remembered\r\n"
             "clear      zero the counters and forget the trace\r\n"
             "trace      print the last K-line events, and the ms before each\r\n"
             "trace on   the same, then print new ones as they happen\r\n"
@@ -89,6 +102,13 @@ static void run(void)
     } else if (!strcmp(line, "status")) {
         in_status = true;
         status_line = 0;
+    } else if (!strcmp(line, "mode")) {
+        put(mode_id(mode_get()));
+        put("\r\n");
+    } else if (!strcmp(line, "mode raw")) {
+        set_mode(MODE_RAW);
+    } else if (!strcmp(line, "mode elm")) {
+        set_mode(MODE_ELM);
     } else if (!strcmp(line, "clear")) {
         memset(&kline_stats, 0, sizeof kline_stats);
         trace_count = next_event = 0;

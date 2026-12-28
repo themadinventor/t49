@@ -407,6 +407,12 @@ uint32_t usb_read(unsigned port, uint8_t *dst, uint32_t max)
     return n;
 }
 
+void usb_flush_rx(unsigned port)
+{
+    uint8_t junk[16];
+    while (usb_read(port, junk, sizeof junk)) {}
+}
+
 uint32_t usb_write(unsigned port, const uint8_t *src, uint32_t len)
 {
     ring_t *q = &ports[port].tx;

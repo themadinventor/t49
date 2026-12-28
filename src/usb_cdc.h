@@ -13,8 +13,9 @@ extern const uint8_t usb_ports;
 void usb_detach(void);
 void usb_init(void); /* needs the 48 MHz crystal clock */
 bool usb_ready(void); /* configured by the host */
-/* Both return how many bytes were moved, and never block. */
+/* usb_read() and usb_write() return how many bytes were moved, and never block. */
 uint32_t usb_read(unsigned port, uint8_t *dst, uint32_t max);
+void usb_flush_rx(unsigned port); /* forget what has been received */
 uint32_t usb_write(unsigned port, const uint8_t *src, uint32_t len);
 uint32_t usb_room(unsigned port); /* how much usb_write() would take */
 bool usb_open(unsigned port);     /* a program on the host has it open (DTR) */

@@ -7,6 +7,9 @@
 #define APP_BASE 0x08002000u /* also in ld/flash.ld */
 #define APP_MAX  0x1E000u    /* 120K, CRC included */
 #define FLASH_PAGE 1024u
+/* The last page holds the settings. ld/flash.ld keeps the firmware out of it, so
+ * updates leave it alone. */
+#define SETTINGS_OFFSET (APP_MAX - FLASH_PAGE)
 
 /* Follows the vector table. A CRC-32 of the first `size` bytes comes right
  * after them; tools/addcrc.py appends it to the .bin file. */
