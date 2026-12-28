@@ -6,7 +6,7 @@
 K-line bridge for your PC.**
 
 <p align="center">
-  <img src="docs/images/t49.jpg" width="420" alt="The T49 running this firmware, with USB and K-line status on its display">
+  <img src="docs/images/t49.jpg" width="640" alt="The T49 running this firmware in ELM327 mode, in front of the lit instrument cluster of a Saab">
 </p>
 
 The T49 is an OBD tool made by [Leagend](https://leagend.com/products/t49) in
