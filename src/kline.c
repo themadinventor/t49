@@ -1,6 +1,7 @@
 #include "kline.h"
 #include "board.h"
 #include "kline_hal.h"
+#include "trace.h"
 #include "usb_cdc.h"
 
 #define US(x) ((x) * CYCLES_PER_US)
@@ -26,12 +27,13 @@ void kline_init(void)
 static void start_fast_init(void)
 {
     uint8_t junk[16];
-    while (usb_read(junk, sizeof junk)) {} /* left over from before */
+    while (usb_read(USB_BRIDGE, junk, sizeof junk)) {} /* left over from before */
     kline_hal_low(true);
     t_edge = cycles();
     tx_busy = false;
     state = INIT_LOW;
     kline_stats.inits++;
+    trace_add(TRACE_LOW, 0);
 }
 
 static void poll_rx(void)
@@ -43,12 +45,15 @@ static void poll_rx(void)
         if (tx_busy) {
             tx_busy = false;
             t_tx = cycles();
-            if (b != tx_byte)
-                kline_stats.bad_echo++; /* collision or line fault */
+            if (b != tx_byte) { /* collision or line fault */
+                kline_stats.bad_echo++;
+                trace_add(TRACE_BAD_ECHO, b);
+            }
             continue;
         }
         kline_stats.rx++;
-        usb_write(&b, 1);
+        trace_add(TRACE_RX, b);
+        usb_write(USB_BRIDGE, &b, 1);
     }
 }
 
@@ -65,12 +70,14 @@ void kline_poll(void)
             kline_hal_low(false);
             t_edge = now;
             state = INIT_HIGH;
+            trace_add(TRACE_HIGH, 0);
         }
         return;
     case INIT_HIGH:
         if (now - t_edge < INIT_HALF)
             return;
         state = RUN;
+        trace_add(TRACE_RUN, 0);
         t_tx = now - TX_GAP; /* the first byte may follow at once */
         break;
     case RUN:
@@ -83,11 +90,13 @@ void kline_poll(void)
         tx_busy = false;
         t_tx = now;
         kline_stats.no_echo++;
+        trace_add(TRACE_NO_ECHO, tx_byte);
     }
-    if (now - t_tx >= TX_GAP && usb_read(&tx_byte, 1)) {
+    if (now - t_tx >= TX_GAP && usb_read(USB_BRIDGE, &tx_byte, 1)) {
         tx_busy = true;
         t_tx = now;
         kline_stats.tx++;
         kline_hal_tx(tx_byte);
+        trace_add(TRACE_TX, tx_byte);
     }
 }

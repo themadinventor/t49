@@ -1,4 +1,4 @@
-/* The status screen: firmware build, USB and 12 V, mode and byte counts. */
+/* The status screen: firmware build, USB and 12 V, mode and K-line counters. */
 #ifndef STATUS_H
 #define STATUS_H
 

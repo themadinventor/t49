@@ -14,12 +14,30 @@ simulated line; the real K-line pins are not mapped yet.
   25 ms low and 25 ms high. Bytes sent meanwhile wait until it is over. When the
   break ends does not matter.
 
+## The debug shell
+
+The T49 has two serial ports. The first is the K-line bridge, the second a text
+shell for any terminal program. On Linux, `/dev/serial/by-id/` has them as
+`...-if00` (bridge) and `...-if02` (shell):
+
+    picocom /dev/serial/by-id/usb-t49_project_*-if02
+
+Type `help` for the commands. `status` shows the supply and the K-line counters.
+`trace` prints the last 256 K-line events, with the milliseconds before each, and
+`trace on` keeps printing new ones. Using it does not disturb the bridge.
+
 ## The display
 
-Shows the firmware build (git hash and build date; `-dirty` means it was built
-with uncommitted changes), whether USB and 12 V are present, the mode, and the
-number of bytes sent and received on the K-line since power-on. "power only"
-means a USB cable is plugged in but no PC has set up the port.
+Shows the firmware build (git hash; `-dirty` means it was built with uncommitted
+changes), whether USB and 12 V are present, the mode, and K-line counters since
+power-on. "power only" means a USB cable is plugged in but no PC has set up the
+port. The counters:
+
+- **Sent**, **Received**: bytes to and from the ECU.
+- **Inits**: fast init pulses.
+- **No echo**: a byte we sent did not appear on the line. Suspect the 12 V supply
+  or the T49's line driver.
+- **Bad echo**: it appeared damaged. Suspect a collision or a line fault.
 
 ## Build
 
@@ -31,15 +49,16 @@ Needs `arm-none-eabi-gcc`, CMake, Ninja, SEGGER J-Link and Python 3.
 
 ## Bring-up tool
 
-Runs from the MCU's RAM and writes to neither flash chip. **Unplug the tool
+Runs from the MCU's RAM and writes to neither flash chip. Needs a J-Link, except for
+`linetest`, which tests the installed firmware over USB. **Unplug the tool
 from the car first**: `scan`, `watch` and `set` can switch the OBD line drivers.
 
     .venv/bin/python tools/t49.py info             # clock and SPI flash check
     .venv/bin/python tools/t49.py dump out.bin     # back up the SPI flash, ~3 min
     .venv/bin/python tools/t49.py run              # run the firmware from RAM with its log
-    .venv/bin/python tools/t49.py usbtest          # test the USB serial port
+    .venv/bin/python tools/t49.py usbtest          # test the USB serial ports
     .venv/bin/python tools/t49.py bridgetest       # test the bridge on a simulated line
-    .venv/bin/python tools/t49.py linetest         # test the real K-line: 12 V, no car
+    .venv/bin/python tools/t49.py linetest         # test the real K-line: 12 V, no car, no J-Link
     .venv/bin/python tools/t49.py watch            # print pins as they change
     .venv/bin/python tools/t49.py scan             # classify pins
     .venv/bin/python tools/t49.py set PB13 1       # drive one pin for 2 s
@@ -66,9 +85,9 @@ update or no valid firmware.
   a PC, unplug it to leave the bootloader again.
 - **If an update is interrupted**, the T49 stays in the bootloader, since the
   firmware's CRC is checked at every start. Run the update again.
-- **To start the bootloader from other software**, set the serial port to
-  1200 baud, 7 data bits, odd parity, 2 stop bits. No data on the port can do
-  it. If no update follows within 30 s, the firmware starts again.
+- **To start the bootloader from other software**, set either serial port to
+  1200 baud, 7 data bits, odd parity, 2 stop bits, or use the shell's `boot`
+  command. No data on the bridge port can do it. If no update follows within 30 s, the firmware starts again.
 
 The bootloader takes the first 8K of flash and can't update itself; that needs a
 J-Link. So does going back to a build from before the bootloader. The protocol

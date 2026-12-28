@@ -12,19 +12,23 @@
 #define GREY  RGB(150, 150, 150)
 #define GREEN RGB(0, 230, 0)
 #define AMBER RGB(255, 180, 0)
+#define RED   RGB(255, 60, 40)
 
 #define LEFT 1 /* the bezel may cover the very edge */
 #define VALUE_COL 11
 #define VALUE_LEN 12
 
-enum { USB_STATE, SUPPLY, MODE, SENT, RECEIVED, FIELDS };
+enum { USB_STATE, SUPPLY, MODE, SENT, RECEIVED, INITS, NO_ECHO, BAD_ECHO, FIELDS };
 
 static const struct { uint8_t row; const char *label; } layout[FIELDS] = {
-    [USB_STATE] = {4, "USB"},
-    [SUPPLY]    = {5, "12 V"},
-    [MODE]      = {7, "Mode"},
-    [SENT]      = {9, "Sent"},
-    [RECEIVED]  = {10, "Received"},
+    [USB_STATE] = {2, "USB"},
+    [SUPPLY]    = {3, "12 V"},
+    [MODE]      = {4, "Mode"},
+    [SENT]      = {6, "Sent"},
+    [RECEIVED]  = {7, "Received"},
+    [INITS]     = {8, "Inits"},
+    [NO_ECHO]   = {9, "No echo"},  /* our byte did not appear on the line */
+    [BAD_ECHO]  = {10, "Bad echo"}, /* it appeared damaged */
 };
 
 static struct {
@@ -44,12 +48,12 @@ static void set(unsigned f, const char *s, uint16_t colour)
     field[f].colour = colour;
 }
 
-static void set_count(unsigned f, uint32_t v)
+static void set_count(unsigned f, uint32_t v, uint16_t colour)
 {
     char b[11], *p = b + 10;
     *p = 0;
     do *--p = (char)('0' + v % 10); while (v /= 10);
-    set(f, p, WHITE);
+    set(f, p, colour);
 }
 
 static void refresh(void)
@@ -67,8 +71,11 @@ static void refresh(void)
         set(SUPPLY, "no", GREY);
 
     set(MODE, KLINE_MODE, WHITE);
-    set_count(SENT, kline_stats.tx);
-    set_count(RECEIVED, kline_stats.rx);
+    set_count(SENT, kline_stats.tx, WHITE);
+    set_count(RECEIVED, kline_stats.rx, WHITE);
+    set_count(INITS, kline_stats.inits, WHITE);
+    set_count(NO_ECHO, kline_stats.no_echo, kline_stats.no_echo ? RED : WHITE);
+    set_count(BAD_ECHO, kline_stats.bad_echo, kline_stats.bad_echo ? RED : WHITE);
     cursor = 0;
     t_refresh = board_ms;
 }
@@ -79,8 +86,7 @@ void status_init(void)
     gpio_mode(SUPPLY_DETECT_PORT, SUPPLY_DETECT_PIN, PIN_IN_FLOAT);
 
     display_text(LEFT, 0, "T49 OBD bridge", WHITE, BLACK);
-    display_text(LEFT, 1, VERSION_HASH, GREY, BLACK);
-    display_text(LEFT, 2, VERSION_DATE, GREY, BLACK);
+    display_text(LEFT + 15, 0, VERSION_HASH, GREY, BLACK);
     for (unsigned f = 0; f < FIELDS; f++)
         display_text(LEFT, layout[f].row, layout[f].label, GREY, BLACK);
     display_text(VALUE_COL + VALUE_LEN, layout[SENT].row, "bytes", GREY, BLACK);

@@ -15,6 +15,7 @@
 #include "usb_cdc.h"
 
 const char usb_product[] = "T49 bootloader";
+const uint8_t usb_ports = 1;
 
 #define MAGIC 0x21393454u /* "T49!" */
 #define PROTOCOL 1u
@@ -61,7 +62,7 @@ __attribute__((noreturn)) static void app_start(void)
 static void reply(uint32_t status, uint32_t value)
 {
     uint32_t r[4] = {MAGIC, req.w[1] | status << 8, req.w[2], value};
-    usb_write((const uint8_t *)r, sizeof r);
+    usb_write(USB_BRIDGE, (const uint8_t *)r, sizeof r);
 }
 
 static void fail(uint32_t status)
@@ -121,7 +122,7 @@ static void poll_requests(void)
 {
     uint32_t len = have >= 8 && req.w[1] == CMD_DATA ? sizeof req.b : 16;
     uint32_t want = have < 8 ? 8 : len; /* the command decides the length */
-    uint32_t n = usb_read(req.b + have, want - have);
+    uint32_t n = usb_read(USB_BRIDGE, req.b + have, want - have);
     if (n) {
         have += n;
         t_byte = board_ms;

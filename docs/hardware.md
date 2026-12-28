@@ -12,6 +12,10 @@
 The MCU is not register compatible with the STM32F103; see `include/mm32f103.h`.
 Its boot ROM only supports UART1 (PA9/PA10), not USB.
 
+Its USB block has four endpoints besides EP0, each with a single buffer. Two
+serial ports need all four for data. Their notification endpoints share numbers
+with the OUT endpoints, which works as long as nothing is sent on them.
+
 Its flash is written like the STM32F103's: 1K pages, 16 bits at a time.
 
 RAM survives a reset except for the latest write: the chip buffers it, and a

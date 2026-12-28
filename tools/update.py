@@ -10,9 +10,11 @@ ERRORS = {1: "bad argument", 2: "writing the flash failed", 3: "the firmware's c
 
 
 def find(product):
+    """The first serial port of the device; the firmware's second one is its shell."""
     for dev in pathlib.Path("/sys/class/tty").glob("ttyACM*"):
         try:
-            if (dev / "device" / ".." / "product").read_text().strip() == product:
+            if (dev / "device" / ".." / "product").read_text().strip() == product and \
+                    int((dev / "device" / "bInterfaceNumber").read_text(), 16) == 0:
                 return f"/dev/{dev.name}"
         except OSError:
             pass

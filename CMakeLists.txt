@@ -29,12 +29,12 @@ set(GENERATED ${CMAKE_BINARY_DIR}/generated)
 add_custom_target(version BYPRODUCTS ${GENERATED}/version.h
     COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DOUT=${GENERATED}/version.h
             -P ${CMAKE_SOURCE_DIR}/cmake/version.cmake)
-add_library(ui OBJECT src/display.c src/font.c src/status.c)
+add_library(ui OBJECT src/display.c src/font.c src/status.c src/shell.c)
 target_link_libraries(ui PRIVATE common)
 target_include_directories(ui PRIVATE ${GENERATED})
 add_dependencies(ui version)
 
-set(APP src/main.c src/kline.c $<TARGET_OBJECTS:ui>)
+set(APP src/main.c src/kline.c src/trace.c $<TARGET_OBJECTS:ui>)
 t49_image(t49 flash.ld ${APP} src/kline_hal.c src/header.c) # the firmware
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_custom_command(TARGET t49 POST_BUILD

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Bring-up tool for the T49 board. Talks to the MCU through a J-Link.
+"""Bring-up tool for the T49 board. Talks to the MCU through a J-Link, except for
+`linetest`, which tests the installed firmware over USB.
 
-Everything runs from the MCU's RAM; nothing here writes to either flash chip.
-Every command resets the MCU. Unplug the tool from the car before `scan`, `watch`
+Everything else runs from the MCU's RAM and resets the MCU; nothing here writes
+to either flash chip. Unplug the tool from the car before `scan`, `watch`
 or `set`: they can switch the transistors that drive the OBD lines.
 """
 import argparse, binascii, fcntl, hashlib, os, pathlib, re, select, struct, subprocess
@@ -244,11 +245,12 @@ def cmd_run(a):
 USB_STATS = ("irq", "reset", "setup", "stall", "in", "out", "last_req")
 
 
-def usb_tty():
-    """The T49's serial port, found by its USB product string."""
+def usb_tty(interface):
+    """A serial port of the T49, found by its USB product string."""
     for dev in pathlib.Path("/sys/class/tty").glob("ttyACM*"):
         try:
-            if (dev / "device" / ".." / "product").read_text().strip() == "T49 OBD bridge":
+            if (dev / "device" / ".." / "product").read_text().strip() == "T49 OBD bridge" and \
+                    int((dev / "device" / "bInterfaceNumber").read_text(), 16) == interface:
                 return f"/dev/{dev.name}"
         except OSError:
             pass
@@ -260,12 +262,16 @@ def symbol(image, name):
     return int(re.search(rf"^(\w+) \w {name}$", nm, re.M)[1], 16)
 
 
-def open_port(wait):
-    """Open the T49's serial port in raw mode once it appears."""
-    print("waiting for the serial port", flush=True)
+BRIDGE, SHELL = 0, 2  # USB interface numbers
+
+
+def open_port(wait, interface=BRIDGE):
+    """Open one of the T49's serial ports in raw mode once it appears."""
+    if interface == BRIDGE:
+        print("waiting for the serial port", flush=True)
     time.sleep(0.5)  # let a port from an earlier run disappear
     deadline = time.time() + wait
-    while not ((port := usb_tty()) and os.access(port, os.R_OK | os.W_OK)):
+    while not ((port := usb_tty(interface)) and os.access(port, os.R_OK | os.W_OK)):
         if time.time() > deadline:
             raise RuntimeError(f"no permission to open {port}" if port else "no serial port")
         time.sleep(0.2)
@@ -281,6 +287,15 @@ def read_for(fd, seconds, size=1 << 30):
         if select.select([fd], [], [], left)[0]:
             got += os.read(fd, 4096)
     return bytes(got)
+
+
+def shell(fd, command, seconds=1):
+    """Run a shell command and return what it printed."""
+    os.write(fd, command.encode() + b"\r")
+    got, end = b"", time.time() + seconds
+    while not got.endswith(b"\r\n> ") and (left := end - time.time()) > 0:
+        got += read_for(fd, left, 1)
+    return got.decode("ascii", "replace").partition("\r\n")[2].removesuffix("> ")
 
 
 def usb_fail(t, image, msg):
@@ -299,21 +314,31 @@ def cmd_usbtest(a):
         fd = open_port(a.wait)
     except RuntimeError as e:
         fail(e)
-    # Sizes around the 64-byte packet limit, then a bulk run.
-    for size in (1, 7, 63, 64, 65, 128, 1000, 200_000):
-        data, got, sent, t0 = os.urandom(size), bytearray(), 0, time.time()
-        while len(got) < size:
+    fds = [fd, open_port(a.wait, SHELL)]
+
+    def echo(ports, size):
+        """Send different data to all the ports at once; returns the seconds it took."""
+        data = {p: os.urandom(size) for p in ports}
+        got, sent, t0 = {p: bytearray() for p in ports}, dict.fromkeys(ports, 0), time.time()
+        while any(len(got[p]) < size for p in ports):
             if time.time() - t0 > 10:
-                fail(f"{size} bytes: sent {sent}, got {len(got)} back")
-            r, w, _ = select.select([fd], [fd] if sent < size else [], [], 0.5)
-            if w:
-                sent += os.write(fd, data[sent:sent + 512])
-            if r:
-                got += os.read(fd, 4096)
+                fail(f"{size} bytes: sent {[*sent.values()]}, got {[len(g) for g in got.values()]} back")
+            r, w, _ = select.select(ports, [p for p in ports if sent[p] < size], [], 0.5)
+            for p in w:
+                sent[p] += os.write(p, data[p][sent[p]:sent[p] + 512])
+            for p in r:
+                got[p] += os.read(p, 4096)
         if got != data:
             fail(f"{size} bytes: echoed data differs")
-    print(f"echo ok, {size / (time.time() - t0) / 1000:.0f} kB/s each way")
-    os.close(fd)
+        return time.time() - t0
+
+    # Sizes around the 64-byte packet limit, then a bulk run.
+    for name, ports in (("bridge port", fds[:1]), ("shell port", fds[1:]), ("both at once", fds)):
+        for size in (1, 7, 63, 64, 65, 128, 1000):
+            echo(ports, size)
+        print(f"ok     {name}: {200 / echo(ports, 200_000):.0f} kB/s each way per port")
+    for f in fds:
+        os.close(f)
     t.close()
 
 
@@ -324,6 +349,7 @@ def cmd_bridgetest(a):
         fd = open_port(a.wait)
     except RuntimeError as e:
         usb_fail(t, "t49_sim.elf", e)
+    sh = open_port(a.wait, SHELL)
     sim, stats = symbol("t49_sim.elf", "sim_stats"), symbol("t49_sim.elf", "kline_stats")
     invert = lambda d: bytes(b ^ 0xFF for b in d)
     start = bytes.fromhex("8141F18134")
@@ -356,6 +382,9 @@ def cmd_bridgetest(a):
     check("early bytes: init high", 24900 < high < 25200, f"{high} us to the first byte")
     print(f"       early bytes: reply {got.hex(' ')}")
 
+    # From here on with the shell printing every byte, which must not upset the timing.
+    shell(sh, "clear")
+    os.write(sh, b"trace on\r")
     data = os.urandom(200)
     os.write(fd, data)
     got = read_for(fd, 3, len(data)) + read_for(fd, 0.1)
@@ -364,8 +393,15 @@ def cmd_bridgetest(a):
     check("gap between bytes", 4990 <= gap < 5200, f"{gap} us minimum")
 
     inits, tx, rx, none, bad = t.jl.memory_read32(stats, 5)
-    check("counters", inits == 2 and not none and not bad,
+    check("counters", tx == rx == len(data) and not none and not bad,
           f"inits={inits} tx={tx} rx={rx} no_echo={none} bad_echo={bad}")
+    lines = read_for(sh, 0.3).decode().splitlines()
+    traced = lambda kind: bytes(int(l.split()[2], 16) for l in lines if f" {kind} " in l)
+    check("live trace", traced("tx") == data and traced("rx") == invert(data), f"{len(lines)} lines")
+    os.write(sh, b"\x03"); read_for(sh, 0.2)
+    status = shell(sh, "status")
+    check("shell status", "sent       200\r\n" in status and "received   200\r\n" in status)
+    os.close(sh)
     os.close(fd)
     t.close()
     if not ok:
@@ -373,14 +409,16 @@ def cmd_bridgetest(a):
 
 
 def cmd_linetest(a):
-    """Run the real firmware from RAM with 12 V on J13 and nothing else on K."""
-    t = T49("t49_ram.bin")
+    """Test the installed firmware over USB, with 12 V on J13 and nothing else on K."""
     try:
-        fd = open_port(a.wait)
+        fd, sh = open_port(a.wait), open_port(a.wait, SHELL)
     except RuntimeError as e:
-        usb_fail(t, "t49_ram.elf", e)
-    stats = symbol("t49_ram.elf", "kline_stats")
-    k = lambda: t.r32(GPIO["A"] + 8) >> 10 & 1  # PA10 follows the line
+        sys.exit(f"FAILED: {e}")
+
+    def status():
+        lines = shell(sh, "status").splitlines()
+        return {l[:11].strip(): l[11:] for l in lines}
+
     ok = True
 
     def check(what, good, detail=""):
@@ -388,30 +426,36 @@ def cmd_linetest(a):
         ok &= bool(good)
         print(f"{'ok    ' if good else 'FAILED'} {what} {detail}".rstrip())
 
-    check("K released at idle", all(k() for _ in range(50)))
+    if status()["12 V"] != "1":
+        sys.exit("FAILED: no 12 V on J13")
+    shell(sh, "clear")
+    check("K released at idle", all(status()["K level"] == "1" for _ in range(50)))
 
-    # Watch the pulse over SWD: good to about a millisecond.
+    # The line itself, as often as the shell can tell; then the firmware's own timing.
     fcntl.ioctl(fd, TIOCSBRK)
-    t0, prev, edges = time.perf_counter(), 1, []
+    t0, levels = time.perf_counter(), []
     while (now := time.perf_counter()) - t0 < 0.1:
-        if (level := k()) != prev:
-            edges.append((now, level))
-            prev = level
+        levels.append((now, status()["K level"]))
     fcntl.ioctl(fd, TIOCCBRK)
-    low = (edges[1][0] - edges[0][0]) * 1000 if len(edges) == 2 else 0
-    check("init pulse", 23 < low < 27, f"{low:.1f} ms low, {len(edges)} edges")
+    lows = [t for t, level in levels if level == "0"]
+    seen = (lows[-1] - lows[0]) * 1000 if lows else 0
+    check("K goes low for the init and comes back", 15 < seen < 30 and levels[-1][1] == "1",
+          f"seen low for {seen:.0f} ms in {len(lows)} of {len(levels)} samples")
+    gaps = {l[13:]: float(l[:11]) for l in shell(sh, "trace").splitlines() if "init: " in l}
+    low, high = gaps.get("init: high", 0), gaps.get("init: done", 0)
+    check("init timing", abs(low - 25) < 0.1 and abs(high - 25) < 0.1, f"{low} ms low, {high} ms high")
 
     # Every byte must come back from the line; the firmware removes the echo.
     data = bytes.fromhex("8141F18134") + bytes(range(256))
     os.write(fd, data)
     got = read_for(fd, len(data) * 0.0065 + 0.5)
-    inits, tx, rx, none, bad = t.jl.memory_read32(stats, 5)
-    check("bytes read back from K", tx == len(data) and not none and not bad,
-          f"tx={tx} no_echo={none} bad_echo={bad}")
-    check("nothing else received", not got and not rx, got[:16].hex(" "))
-    check("one init", inits == 1, f"inits={inits}")
+    s = status()
+    check("bytes read back from K", s["sent"] == str(len(data)) and s["no echo"] == s["bad echo"] == "0",
+          f"sent={s['sent']} no_echo={s['no echo']} bad_echo={s['bad echo']}")
+    check("nothing else received", not got and s["received"] == "0", got[:16].hex(" "))
+    check("one init", s["inits"] == "1", f"inits={s['inits']}")
     os.close(fd)
-    t.close()
+    os.close(sh)
     if not ok:
         sys.exit("line test FAILED")
 

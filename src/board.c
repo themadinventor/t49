@@ -6,6 +6,22 @@
 volatile uint32_t board_ms;
 void SysTick_Handler(void) { board_ms++; }
 
+uint32_t board_us(void)
+{
+    uint32_t ms, left;
+    do {
+        ms = board_ms;
+        left = SYST_CVR;
+    } while (ms != board_ms);
+    return ms * 1000 + (SYST_RVR - left) / CYCLES_PER_US;
+}
+
+void board_wait_usb(void)
+{
+    uint32_t t0 = board_ms;
+    while (board_ms - t0 < 50) {}
+}
+
 void led(unsigned pin, bool on) /* active low */
 {
     LED_PORT->BSRR = 1u << (pin + (on ? 16 : 0));

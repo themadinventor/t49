@@ -14,6 +14,11 @@ void board_poll(void);
 void led(unsigned pin, bool on);
 extern volatile uint32_t board_ms;
 
+/* Microseconds since start; wraps after 71 minutes. Not for interrupts. */
+uint32_t board_us(void);
+/* Let USB finish what was just sent or answered, before a restart. */
+void board_wait_usb(void);
+
 /* Free-running cycle counter; wraps every 89 s, so only compare differences. */
 #define CYCLES_PER_US 48u
 static inline uint32_t cycles(void) { return DWT_CYCCNT; }
