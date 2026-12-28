@@ -1,6 +1,6 @@
-/* Everything in RAM; loaded and started by tools/t49.py. */
+/* Everything in RAM; loaded and started by tools/t49.py. Data follows the code. */
 MEMORY {
-  CODE (rwx) : ORIGIN = 0x20000000, LENGTH = 6K
-  RAM  (rwx) : ORIGIN = 0x20001800, LENGTH = 14K
+  RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 20K
 }
+REGION_ALIAS("CODE", RAM)
 INCLUDE sections.ld

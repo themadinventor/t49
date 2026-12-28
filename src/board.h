@@ -35,6 +35,19 @@ static inline uint32_t cycles(void) { return DWT_CYCCNT; }
 #define BTN_FN_PORT GPIOD
 #define BTN_FN_PIN 2
 
+/* Supply detection: high when present */
+#define USB_DETECT_PORT GPIOB
+#define USB_DETECT_PIN 11
+#define SUPPLY_DETECT_PORT GPIOB
+#define SUPPLY_DETECT_PIN 0 /* 12 V on the OBD plug */
+
+/* Display: 16-bit 8080 bus, D0-D15 on all of port C */
+#define LCD_DATA_PORT GPIOC
+#define LCD_CTRL_PORT GPIOB
+#define LCD_RD 5
+#define LCD_WR 6
+#define LCD_DC 7 /* high = data */
+
 /* J1850 transmit, unused so far but wired to the OBD plug. */
 #define J1850_PORT GPIOA
 #define J1850_P_HIGH 0 /* low drives J1850 + to its high level */

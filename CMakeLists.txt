@@ -24,7 +24,17 @@ function(t49_image name script)
       COMMAND ${CMAKE_SIZE} ${name}.elf)
 endfunction()
 
-set(APP src/main.c src/kline.c)
+# version.h: git hash and build date, checked on every build
+set(GENERATED ${CMAKE_BINARY_DIR}/generated)
+add_custom_target(version BYPRODUCTS ${GENERATED}/version.h
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DOUT=${GENERATED}/version.h
+            -P ${CMAKE_SOURCE_DIR}/cmake/version.cmake)
+add_library(ui OBJECT src/display.c src/font.c src/status.c)
+target_link_libraries(ui PRIVATE common)
+target_include_directories(ui PRIVATE ${GENERATED})
+add_dependencies(ui version)
+
+set(APP src/main.c src/kline.c $<TARGET_OBJECTS:ui>)
 t49_image(t49 flash.ld ${APP} src/kline_hal.c)      # the firmware
 t49_image(t49_ram ram.ld ${APP} src/kline_hal.c)    # same, runs from RAM for testing
 t49_image(t49_sim ram.ld ${APP} tools/sim/kline_hal_sim.c) # with a simulated K-line

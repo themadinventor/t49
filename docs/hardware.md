@@ -86,8 +86,10 @@ of PA15, PB3 and PB4 resets it, so CS and reset are probably wired on the board;
 use the software reset command. The backlight is on
 without the firmware doing anything; no pin that controls it has been found.
 
-Colour bars were confirmed by eye. With MADCTL 0, row 0 is at the right-hand
-edge of the screen and row 319 at the left.
+Colours and orientation were confirmed by eye. The firmware uses MADCTL `60` for landscape:
+`A0` was tried and showed the picture rotated by 180 degrees, not mirrored. So
+held upright, row 0 is at the left-hand edge and column 0 at the bottom.
+The panel needs inversion on (command `21`); without it green shows as magenta.
 
 ## K-line
 

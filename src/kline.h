@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #define KLINE_BAUD 10400u
+#define KLINE_MODE "KWP2000" /* the only mode so far; for the status screen */
 
 void kline_init(void);
 void kline_poll(void); /* call often; timing is only as good as the call rate */

@@ -1,0 +1,105 @@
+#include "status.h"
+#include "board.h"
+#include "display.h"
+#include "kline.h"
+#include "usb_cdc.h"
+#include "version.h"
+
+#define REFRESH_MS 100
+
+#define BLACK RGB(0, 0, 0)
+#define WHITE RGB(255, 255, 255)
+#define GREY  RGB(150, 150, 150)
+#define GREEN RGB(0, 230, 0)
+#define AMBER RGB(255, 180, 0)
+
+#define LEFT 1 /* the bezel may cover the very edge */
+#define VALUE_COL 11
+#define VALUE_LEN 12
+
+enum { USB_STATE, SUPPLY, MODE, SENT, RECEIVED, FIELDS };
+
+static const struct { uint8_t row; const char *label; } layout[FIELDS] = {
+    [USB_STATE] = {4, "USB"},
+    [SUPPLY]    = {5, "12 V"},
+    [MODE]      = {7, "Mode"},
+    [SENT]      = {9, "Sent"},
+    [RECEIVED]  = {10, "Received"},
+};
+
+static struct {
+    char want[VALUE_LEN], shown[VALUE_LEN]; /* shown: 0 = must be drawn */
+    uint16_t colour;
+} field[FIELDS];
+static unsigned cursor; /* next character to check; the end means all done */
+static uint32_t t_refresh;
+
+static void set(unsigned f, const char *s, uint16_t colour)
+{
+    for (unsigned i = 0; i < VALUE_LEN; i++) {
+        field[f].want[i] = *s ? *s++ : ' ';
+        if (field[f].colour != colour)
+            field[f].shown[i] = 0;
+    }
+    field[f].colour = colour;
+}
+
+static void set_count(unsigned f, uint32_t v)
+{
+    char b[11], *p = b + 10;
+    *p = 0;
+    do *--p = (char)('0' + v % 10); while (v /= 10);
+    set(f, p, WHITE);
+}
+
+static void refresh(void)
+{
+    if (usb_ready())
+        set(USB_STATE, "connected", GREEN);
+    else if (USB_DETECT_PORT->IDR >> USB_DETECT_PIN & 1)
+        set(USB_STATE, "power only", AMBER); /* a charger, or not enumerated yet */
+    else
+        set(USB_STATE, "no", GREY);
+
+    if (SUPPLY_DETECT_PORT->IDR >> SUPPLY_DETECT_PIN & 1)
+        set(SUPPLY, "present", GREEN);
+    else
+        set(SUPPLY, "no", GREY);
+
+    set(MODE, KLINE_MODE, WHITE);
+    set_count(SENT, kline_stats.tx);
+    set_count(RECEIVED, kline_stats.rx);
+    cursor = 0;
+    t_refresh = board_ms;
+}
+
+void status_init(void)
+{
+    gpio_mode(USB_DETECT_PORT, USB_DETECT_PIN, PIN_IN_FLOAT);
+    gpio_mode(SUPPLY_DETECT_PORT, SUPPLY_DETECT_PIN, PIN_IN_FLOAT);
+
+    display_text(LEFT, 0, "T49 OBD bridge", WHITE, BLACK);
+    display_text(LEFT, 1, VERSION_HASH, GREY, BLACK);
+    display_text(LEFT, 2, VERSION_DATE, GREY, BLACK);
+    for (unsigned f = 0; f < FIELDS; f++)
+        display_text(LEFT, layout[f].row, layout[f].label, GREY, BLACK);
+    display_text(VALUE_COL + VALUE_LEN, layout[SENT].row, "bytes", GREY, BLACK);
+    display_text(VALUE_COL + VALUE_LEN, layout[RECEIVED].row, "bytes", GREY, BLACK);
+    refresh();
+}
+
+void status_poll(void)
+{
+    for (; cursor < FIELDS * VALUE_LEN; cursor++) {
+        unsigned f = cursor / VALUE_LEN, i = cursor % VALUE_LEN;
+        char c = field[f].want[i];
+        if (c != field[f].shown[i]) {
+            display_char(VALUE_COL + i, layout[f].row, c, field[f].colour, BLACK);
+            field[f].shown[i] = c;
+            cursor++;
+            return;
+        }
+    }
+    if (board_ms - t_refresh >= REFRESH_MS)
+        refresh();
+}

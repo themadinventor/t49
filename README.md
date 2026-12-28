@@ -13,6 +13,13 @@ simulated line; the real K-line pins are not mapped yet.
   25 ms low and 25 ms high. Bytes sent meanwhile wait until it is over. When the
   break ends does not matter.
 
+## The display
+
+Shows the firmware build (git hash and build date; `-dirty` means it was built
+with uncommitted changes), whether USB and 12 V are present, the mode, and the
+number of bytes sent and received on the K-line since power-on. "power only"
+means a USB cable is plugged in but no PC has set up the port.
+
 ## Build
 
 Needs `arm-none-eabi-gcc`, CMake, Ninja, SEGGER J-Link and Python 3.
