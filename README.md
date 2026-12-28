@@ -18,6 +18,11 @@ It has a Cortex-M3, a colour display and drivers for K-line, CAN and J1850.
 This project replaces its original firmware. The first goal is KWP2000 over
 K-line, with the diagnostic software running on the PC.
 
+> [!WARNING]
+> This software is offered as-is; use it at your own risk. Flashing the T49 with
+> custom firmware voids its warranty, and incorrect use may brick your car. The
+> author is not responsible for any damages.
+
 ## Features
 
 - **K-line bridge**: a USB serial port to the car at 10400 baud, with the line's
