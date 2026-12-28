@@ -17,15 +17,18 @@
 #define WHITE RGB(255, 255, 255)
 #define BLUE  RGB(0, 60, 150)
 
-enum { SCROLL = 1, ENTER = 2, FN = 4 };
+enum { SCROLL = 1, ENTER = 2, FN = 4, CANCEL = 8 };
 
 static bool open;
 static enum mode selected;
 static unsigned cell = WIDTH * HEIGHT; /* next one to draw */
 static uint32_t t_press;
 
+/* Buttons that went down, SCROLL with FN if that is held. CANCEL: Fn was pressed
+ * and released without SCROLL. */
 static unsigned pressed(void)
 {
+    static bool fn_alone;
     static uint32_t t_sample;
     static unsigned before = ~0u; /* a button held at power-on is not a press */
     if (board_ms - t_sample < SAMPLE_MS)
@@ -34,8 +37,16 @@ static unsigned pressed(void)
     unsigned now = (BTN_SCROLL_PORT->IDR >> BTN_SCROLL_PIN & 1 ? 0 : SCROLL) |
                    (BTN_ENTER_PORT->IDR >> BTN_ENTER_PIN & 1 ? 0 : ENTER) |
                    (BTN_FN_PORT->IDR >> BTN_FN_PIN & 1 ? 0 : FN);
-    unsigned new = now & ~before;
+    unsigned new = now & ~before, released = before & ~now;
     before = now;
+    if (new & FN)
+        fn_alone = true;
+    if (new & SCROLL) {
+        fn_alone = false;
+        new |= now & FN;
+    }
+    if (released & FN && fn_alone)
+        new |= CANCEL;
     return new;
 }
 
@@ -67,7 +78,7 @@ bool menu_poll(void)
     if (keys)
         t_press = board_ms;
     if (!open) {
-        if (keys & SCROLL) {
+        if (keys & SCROLL && keys & FN) {
             open = true;
             selected = (enum mode)((mode_get() + 1) % MODES);
             cell = 0;
@@ -76,7 +87,7 @@ bool menu_poll(void)
         mode_set(selected);
         open = false;
         cell = 0;
-    } else if (keys & FN || board_ms - t_press > TIMEOUT_MS) {
+    } else if (keys & CANCEL || board_ms - t_press > TIMEOUT_MS) {
         open = false;
         cell = 0;
     } else if (keys & SCROLL) {

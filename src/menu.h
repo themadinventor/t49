@@ -1,5 +1,6 @@
-/* The popup that selects the mode: SCROLL opens it and moves the selection, ENTER
- * confirms, Fn or 10 s without a press cancels. */
+/* The popup that selects the mode: Fn+SCROLL opens it, SCROLL moves the selection,
+ * ENTER confirms, Fn alone or 10 s without a press cancels. While it is closed,
+ * SCROLL and ENTER by themselves are free for other uses. */
 #ifndef MENU_H
 #define MENU_H
 #include <stdbool.h>

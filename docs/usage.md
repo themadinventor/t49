@@ -15,9 +15,9 @@ The T49 shows up as two USB serial ports. On Linux, find them in
 | Raw K-line | Bytes pass between the PC and the K-line, for software that speaks KWP2000 itself |
 | ELM327 | Text commands, for software that expects an ELM327. See [ELM327 mode](elm327.md) |
 
-To switch, press SCROLL. A popup shows the modes; SCROLL moves the selection,
-ENTER confirms and Fn cancels. Without a press it closes after 10 s. The debug
-shell's `mode raw` and `mode elm` do the same.
+To switch, hold Fn and press SCROLL. A popup shows the modes; SCROLL moves the
+selection, ENTER confirms and Fn alone cancels. Without a press it closes after
+10 s. The debug shell's `mode raw` and `mode elm` do the same.
 
 The T49 remembers the mode when it loses power and through updates. It starts in
 raw mode the first time.
