@@ -3,3 +3,5 @@
 __pycache__/
 # Vendor ROM/flash contents: copyrighted, keep out of the public repo
 /dumps/
+# Full-size originals; the cropped copies are in docs/images
+/pictures/
