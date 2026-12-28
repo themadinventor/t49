@@ -4,7 +4,7 @@ Shows the car's trouble codes and live values on the T49's display. It needs no 
 plug the T49 into the car, switch the ignition on and
 [select the mode](usage.md#modes). The T49 remembers it.
 
-It has been tested only on a [simulated ECU](testing.md#tests), not yet on a car.
+It has been tested on one car, and on a [simulated ECU](testing.md#tests).
 
 | Button | Action |
 | --- | --- |
