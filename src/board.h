@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include "mm32f103.h"
 
+/* Put every output in its safe, idle state. board_init() does this too. */
+void board_pins(void);
 /* Clock, LEDs, log, timers and USB. Returns false if the crystal failed, in
  * which case USB stays off and the red LED is lit. */
 bool board_init(void);

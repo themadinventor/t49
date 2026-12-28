@@ -15,6 +15,8 @@
 
 /* Reset, clear to black and switch on. Blocks for about 250 ms. Needs board_init(). */
 void display_init(void);
+/* Fill a rectangle, which must be on the screen. Nothing if w or h is 0. */
+void display_fill(unsigned x, unsigned y, unsigned w, unsigned h, uint16_t colour);
 /* Fill the whole screen. Blocks for some 10 ms: too long while bridging. */
 void display_clear(uint16_t colour);
 /* Draw text at a character cell, background included. Text is cut off at the

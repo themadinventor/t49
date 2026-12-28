@@ -97,13 +97,25 @@ typedef struct {
 #define USB_IRQ_B 20
 #define NVIC_ISER0 REG32(0xE000E100)
 
-#define FLASH_ACR REG32(0x40022000)
+#define FLASH_ACR  REG32(0x40022000)
+#define FLASH_KEYR REG32(0x40022004)
+#define FLASH_SR   REG32(0x4002200C)
+#define FLASH_CR   REG32(0x40022010)
+#define FLASH_AR   REG32(0x40022014)
+#define FLASH_SR_BSY   (1u << 0)
+#define FLASH_SR_FLAGS (1u << 2 | 1u << 4 | 1u << 5) /* errors, done; write 1 to clear */
+#define FLASH_CR_PG    (1u << 0)
+#define FLASH_CR_PER   (1u << 1)
+#define FLASH_CR_STRT  (1u << 6)
+#define FLASH_CR_LOCK  (1u << 7)
 
 /* Cortex-M3 core */
 #define SYST_CSR  REG32(0xE000E010)
 #define SYST_RVR  REG32(0xE000E014)
 #define SYST_CVR  REG32(0xE000E018)
 #define SCB_VTOR  REG32(0xE000ED08)
+#define SCB_AIRCR REG32(0xE000ED0C)
+#define SCB_AIRCR_SYSRESETREQ 0x05FA0004u /* with the write key */
 #define DEMCR     REG32(0xE000EDFC)
 #define DWT_CTRL  REG32(0xE0001000)
 #define DWT_CYCCNT REG32(0xE0001004)

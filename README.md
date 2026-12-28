@@ -6,7 +6,8 @@ simulated line; the real K-line pins are not mapped yet.
 
 ## The serial port
 
-- Bytes are sent on the K-line at 10400 baud whatever speed the port is set to,
+- Bytes are sent on the K-line at 10400 baud whatever speed the port is set to
+  (one odd setting starts the bootloader, see below),
   at least 5 ms apart.
 - Only the ECU's bytes come back. The line's echo of our own bytes is removed.
 - Starting a serial break (`TIOCSBRK`) makes a KWP2000 fast init pulse: exactly
@@ -45,9 +46,34 @@ from the car first**: `scan`, `watch` and `set` can switch the OBD line drivers.
 
 ## Flash
 
+The first time, with a J-Link. This writes the USB bootloader and the firmware,
+and erases the original firmware if it is still on the MCU:
+
     cmake --build build --target flash
 
-This erases the original firmware if it is still on the MCU.
+## Update over USB
+
+No J-Link needed:
+
+    cmake --build build --target update      # build and update
+    tools/update.py firmware.bin             # or a given file; Linux, plain Python 3
+
+The tool restarts the T49 into its bootloader, which shows an arrow and a
+progress bar: white is waiting, blue is writing, green is done, red is a failed
+update or no valid firmware.
+
+- **If the firmware does not start**, hold Fn while plugging the T49 in. Without
+  a PC, unplug it to leave the bootloader again.
+- **If an update is interrupted**, the T49 stays in the bootloader, since the
+  firmware's CRC is checked at every start. Run the update again.
+- **To start the bootloader from other software**, set the serial port to
+  1200 baud, 7 data bits, odd parity, 2 stop bits. No data on the port can do
+  it. If no update follows within 30 s, the firmware starts again.
+
+The bootloader takes the first 8K of flash and can't update itself; that needs a
+J-Link. So does going back to a build from before the bootloader. The protocol
+is described in `boot/main.c`. Loading `t49.elf` with a debugger leaves out the
+CRC, so use the `.bin`.
 
 Wiring notes are in [docs/hardware.md](docs/hardware.md).
 

@@ -6,6 +6,7 @@
 #include "probe.h"
 #include "board.h"
 #include "clock.h"
+#include "crc32.h"
 
 static uint8_t buf[PROBE_BUF];
 
@@ -56,17 +57,6 @@ static int sf_reg_allowed(uint32_t op)
         || op == 0x4B    /* unique ID */
         || op == 0x5A    /* SFDP */
         || op == 0xAB;   /* release power-down */
-}
-
-static uint32_t crc32(const uint8_t *p, uint32_t n)
-{
-    uint32_t c = ~0u;
-    while (n--) {
-        c ^= *p++;
-        for (int i = 0; i < 8; i++)
-            c = c >> 1 ^ (0xEDB88320u & -(c & 1));
-    }
-    return ~c;
 }
 
 static uint32_t run(uint32_t cmd, uint32_t a0, uint32_t a1)

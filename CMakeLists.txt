@@ -5,7 +5,7 @@ set(CMAKE_C_STANDARD 11)
 set(CPU -mcpu=cortex-m3 -mthumb)
 
 add_library(common OBJECT src/startup.c src/clock.c src/rtt.c
-    src/board.c src/usb_cdc.c)
+    src/board.c src/usb_cdc.c src/crc32.c src/image.c)
 target_include_directories(common PUBLIC include src)
 target_compile_options(common PUBLIC ${CPU} -g3 -Wall -Wextra -Wshadow
     -ffunction-sections -fdata-sections -ffreestanding)
@@ -35,7 +35,11 @@ target_include_directories(ui PRIVATE ${GENERATED})
 add_dependencies(ui version)
 
 set(APP src/main.c src/kline.c $<TARGET_OBJECTS:ui>)
-t49_image(t49 flash.ld ${APP} src/kline_hal.c)      # the firmware
+t49_image(t49 flash.ld ${APP} src/kline_hal.c src/header.c) # the firmware
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_custom_command(TARGET t49 POST_BUILD
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/addcrc.py t49.bin)
+t49_image(boot boot.ld boot/main.c boot/flash.c boot/screen.c src/display.c) # USB bootloader
 t49_image(t49_ram ram.ld ${APP} src/kline_hal.c)    # same, runs from RAM for testing
 t49_image(t49_sim ram.ld ${APP} tools/sim/kline_hal_sim.c) # with a simulated K-line
 t49_image(usbecho ram.ld tools/usbecho/usbecho.c)   # USB test
@@ -44,5 +48,10 @@ t49_image(probe ram.ld tools/probe/probe.c)   # hardware bring-up helper, RAM on
 add_custom_target(flash
     COMMAND JLinkExe -NoGui 1 -device MM32F103RBT -if SWD -speed 2000 -autoconnect 1
             -ExitOnError 1 -CommandFile ${CMAKE_SOURCE_DIR}/tools/flash.jlink
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+    DEPENDS boot t49 USES_TERMINAL)
+
+add_custom_target(update # over USB, through the bootloader
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/update.py t49.bin
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
     DEPENDS t49 USES_TERMINAL)

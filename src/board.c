@@ -11,12 +11,8 @@ void led(unsigned pin, bool on) /* active low */
     LED_PORT->BSRR = 1u << (pin + (on ? 16 : 0));
 }
 
-bool board_init(void)
+void board_pins(void)
 {
-    bool hse = clock_init();
-    rtt_init();
-    rtt_puts(hse ? "\nt49: 48 MHz from crystal\n" : "\nt49: crystal failed, no USB\n");
-
     RCC->APB2ENR |= RCC_APB2ENR_AFIO | RCC_APB2ENR_GPIO_ALL;
     BUZZER_PORT->BRR = 1u << BUZZER_PIN;
     gpio_mode(BUZZER_PORT, BUZZER_PIN, PIN_OUT_2M);
@@ -37,6 +33,15 @@ bool board_init(void)
         led(leds[i], false);
         gpio_mode(LED_PORT, leds[i], PIN_OUT_2M);
     }
+}
+
+bool board_init(void)
+{
+    bool hse = clock_init();
+    rtt_init();
+    rtt_puts(hse ? "\nt49: 48 MHz from crystal\n" : "\nt49: crystal failed, no USB\n");
+
+    board_pins();
     led(LED_RED, !hse);
 
     DEMCR |= 1u << 24; /* TRCENA: enable the cycle counter */

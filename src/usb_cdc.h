@@ -16,6 +16,13 @@ uint32_t usb_write(const uint8_t *src, uint32_t len);
 /* True once per "send break" (start) request from the host. */
 bool usb_take_break(void);
 
+/* True once after the host sets the port to 1200 baud, 7 data bits, odd parity,
+ * 2 stop bits: the request to start the bootloader. */
+bool usb_take_boot_request(void);
+
+/* Product name shown to the host. An image may define its own. */
+extern const char usb_product[];
+
 /* Event counters, for debugging over SWD */
 extern volatile struct usb_stats {
     uint32_t irq, reset, setup, stall, in, out, last_req;

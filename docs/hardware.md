@@ -12,6 +12,12 @@
 The MCU is not register compatible with the STM32F103; see `include/mm32f103.h`.
 Its boot ROM only supports UART1 (PA9/PA10), not USB.
 
+Its flash is written like the STM32F103's: 1K pages, 16 bits at a time.
+
+RAM survives a reset except for the latest write: the chip buffers it, and a
+reset discards it. Reading the word back does not help, writing another one does
+(measured). This matters when passing something through a reset.
+
 ## Pins
 
 **Measured** = seen working from code. **Manual** = traced by hand.

@@ -1,7 +1,9 @@
 r
 h
-loadbin t49.bin 0x08000000
-verifybin t49.bin 0x08000000
+loadbin boot.bin 0x08000000
+verifybin boot.bin 0x08000000
+loadbin t49.bin 0x08002000
+verifybin t49.bin 0x08002000
 r
 g
 exit

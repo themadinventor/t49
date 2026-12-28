@@ -1,4 +1,5 @@
 #include "usb_cdc.h"
+#include <string.h>
 #include "mm32f103.h"
 
 #define EP_DATA_IN 1
@@ -30,7 +31,8 @@ static const uint8_t cfg_desc[CFG_LEN] = {
     7, 5, EP_DATA_OUT, 2, LE16(MPS), 0,
 };
 
-static const char *const strings[] = {0, "t49 project", "T49 OBD bridge"};
+__attribute__((weak)) const char usb_product[] = "T49 OBD bridge"; /* t49.py looks for it */
+static const char *const strings[] = {0, "t49 project", usb_product};
 
 /* Single producer, single consumer. Sizes are powers of two. */
 #define RING(n) struct { uint8_t d[n]; volatile uint32_t w, r; }
@@ -43,7 +45,7 @@ static RING(1024) tx;
 volatile struct usb_stats usb_stats;
 
 static volatile uint8_t config;
-static volatile bool break_req;
+static volatile bool break_req, boot_req;
 static bool tx_zlp; /* last packet was full: end the transfer with an empty one */
 static uint8_t line_coding[7] = {LE16(0xC200), 1, 0, 0, 0, 8}; /* 115200 8N1 */
 
@@ -186,8 +188,11 @@ static void on_ctl_out(void)
         uint8_t b = (uint8_t)USB->FIFO[0];
         if (ctl.out_left) {
             line_coding[sizeof line_coding - ctl.out_left] = b;
-            if (--ctl.out_left == 0)
+            if (--ctl.out_left == 0) {
+                static const uint8_t boot[] = {LE16(1200), 0, 0, 2, 1, 7}; /* 7O2 */
+                boot_req = !memcmp(line_coding, boot, sizeof boot);
                 ctl_reply(0, 0, 0);
+            }
         }
     }
 }
@@ -314,6 +319,13 @@ bool usb_take_break(void)
         return false;
     break_req = false;
     return true;
+}
+
+bool usb_take_boot_request(void)
+{
+    bool yes = boot_req;
+    boot_req = false;
+    return yes;
 }
 
 static uint32_t irq_off(void)

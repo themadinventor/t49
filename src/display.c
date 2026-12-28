@@ -78,11 +78,18 @@ void display_init(void)
     command(DISPON);
 }
 
+void display_fill(unsigned x, unsigned y, unsigned w, unsigned h, uint16_t colour)
+{
+    if (!w || !h)
+        return;
+    window(x, y, w, h);
+    for (uint32_t n = w * h; n; n--)
+        put(colour);
+}
+
 void display_clear(uint16_t colour)
 {
-    window(0, 0, DISPLAY_W, DISPLAY_H_PX);
-    for (uint32_t n = DISPLAY_W * DISPLAY_H_PX; n; n--)
-        put(colour);
+    display_fill(0, 0, DISPLAY_W, DISPLAY_H_PX, colour);
 }
 
 void display_char(unsigned col, unsigned row, char c, uint16_t fg, uint16_t bg)
