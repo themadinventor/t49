@@ -36,12 +36,12 @@ add_dependencies(ui version)
 
 set(APP src/main.c src/kline.c src/bridge.c src/trace.c $<TARGET_OBJECTS:ui>)
 t49_image(t49 flash.ld ${APP} src/kline_hal.c src/header.c # the firmware
-    src/mode.c src/elm.c src/menu.c src/settings.c src/flash.c)
+    src/mode.c src/elm.c src/reader.c src/menu.c src/settings.c src/flash.c)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_custom_command(TARGET t49 POST_BUILD
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/addcrc.py t49.bin)
 t49_image(boot boot.ld boot/main.c src/flash.c boot/screen.c src/display.c) # USB bootloader
-# For testing, from RAM. ELM327 mode does not fit there; tests/run.sh tests it on the PC.
+# For testing, from RAM. The other modes do not fit there; tests/run.sh tests them on the PC.
 t49_image(t49_ram ram.ld ${APP} src/kline_hal.c tools/sim/raw_only.c)
 t49_image(t49_sim ram.ld ${APP} tools/sim/kline_hal_sim.c tools/sim/raw_only.c) # simulated K-line
 t49_image(usbecho ram.ld tools/usbecho/usbecho.c)   # USB test

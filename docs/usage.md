@@ -5,7 +5,7 @@ The T49 shows up as two USB serial ports. On Linux, find them in
 
 | Port | Name ends in | Use |
 | --- | --- | --- |
-| First | `-if00` | K-line, in one of two modes |
+| First | `-if00` | K-line, in raw and ELM327 mode |
 | Second | `-if02` | Debug shell |
 
 ## Modes
@@ -14,10 +14,11 @@ The T49 shows up as two USB serial ports. On Linux, find them in
 | --- | --- |
 | Raw K-line | Bytes pass between the PC and the K-line, for software that speaks KWP2000 itself |
 | ELM327 | Text commands, for software that expects an ELM327. See [ELM327 mode](elm327.md) |
+| Reader | Trouble codes and live values on the T49's display, without a PC. See [Reader mode](reader.md) |
 
 To switch, hold Fn and press SCROLL. A popup shows the modes; SCROLL moves the
 selection, ENTER confirms and Fn alone cancels. Without a press it closes after
-10 s. The debug shell's `mode raw` and `mode elm` do the same.
+10 s. The debug shell's `mode raw`, `mode elm` and `mode reader` do the same.
 
 The T49 remembers the mode when it loses power and through updates. It starts in
 raw mode the first time.
@@ -44,8 +45,8 @@ picocom /dev/serial/by-id/usb-t49_project_*-if02
 | --- | --- |
 | `help` | List the commands |
 | `status` | Show the firmware version, supply and K-line counters |
-| `mode` | Show the mode of the first port |
-| `mode raw`, `mode elm` | Switch it, and remember that |
+| `mode` | Show the mode |
+| `mode raw`, `mode elm`, `mode reader` | Switch it, and remember that |
 | `clear` | Zero the counters and forget the trace |
 | `trace` | Print the last 256 K-line events, with the milliseconds before each |
 | `trace on` | The same, then print new events as they happen |
@@ -57,7 +58,7 @@ Watching the status or trace does not disturb the bridge.
 
 ## Display
 
-The screen shows the firmware build, whether USB and 12 V are present, the mode,
+In raw and ELM327 mode the screen shows the firmware build, whether USB and 12 V are present, the mode,
 and K-line counters since power-on.
 
 - The build is a git hash; `-dirty` means it was built with uncommitted changes.

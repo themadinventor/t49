@@ -31,14 +31,15 @@ Run a command with `.venv/bin/python tools/t49.py <command>`.
 
 `linetest` switches to raw mode and back.
 
-ELM327 mode has its own test, which needs only a C compiler. It runs the firmware's
-code on the PC against a simulated ECU that checks the timing:
+ELM327 mode and reader mode have their own tests, which need only a C compiler. They run the firmware's
+code on the PC against a simulated ECU that checks the timing. With
+`-v` the reader's screens are printed too:
 
 ```sh
 tests/run.sh
 ```
 
-It is not part of the images that run from RAM, which have no room for it.
+These modes are not part of the images that run from RAM, which have no room for it.
 
 ## Hardware probing
 
