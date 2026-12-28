@@ -90,9 +90,10 @@ static void run(void)
 {
     if (!strcmp(line, "help")) {
         put("status     firmware, supply and K-line counters\r\n"
-            "mode       show the mode of the first port\r\n"
+            "mode       show the mode\r\n"
             "mode raw   plain K-line bridge; remembered\r\n"
             "mode elm   ELM327 emulation; remembered\r\n"
+            "mode reader show trouble codes and live values; remembered\r\n"
             "clear      zero the counters and forget the trace\r\n"
             "trace      print the last K-line events, and the ms before each\r\n"
             "trace on   the same, then print new ones as they happen\r\n"
@@ -109,6 +110,8 @@ static void run(void)
         set_mode(MODE_RAW);
     } else if (!strcmp(line, "mode elm")) {
         set_mode(MODE_ELM);
+    } else if (!strcmp(line, "mode reader")) {
+        set_mode(MODE_READER);
     } else if (!strcmp(line, "clear")) {
         memset(&kline_stats, 0, sizeof kline_stats);
         trace_count = next_event = 0;

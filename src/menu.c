@@ -3,16 +3,15 @@
 #include "board.h"
 #include "display.h"
 #include "mode.h"
-#include "status.h"
 
 #define SAMPLE_MS 20 /* longer than the buttons bounce */
 #define TIMEOUT_MS 10000
 
 #define WIDTH 26
-#define HEIGHT 7
 #define LEFT ((DISPLAY_COLS - WIDTH) / 2)
 #define TOP 2
 #define FIRST 3 /* row of the first mode in the popup */
+#define HEIGHT (FIRST + MODES + 2)
 
 #define WHITE RGB(255, 255, 255)
 #define BLUE  RGB(0, 60, 150)
@@ -20,7 +19,7 @@
 enum { SCROLL = 1, ENTER = 2, FN = 4, CANCEL = 8 };
 
 static bool open;
-static enum mode selected;
+static enum mode selected, current;
 static unsigned cell = WIDTH * HEIGHT; /* next one to draw */
 static uint32_t t_press;
 
@@ -65,7 +64,7 @@ static void draw(unsigned col, unsigned row)
         enum mode m = (enum mode)(row - FIRST);
         invert = m == selected && col >= 1 && col < WIDTH - 1;
         c = col < 15 ? text_at(mode_name(m), 2, col)
-                     : text_at(m == mode_get() ? "current" : "", 16, col);
+                     : text_at(m == current ? "current" : "", 16, col);
     } else if (row == HEIGHT - 1) {
         c = text_at("SCROLL: next  ENTER: OK", 1, col);
     }
@@ -80,8 +79,11 @@ bool menu_poll(void)
     if (!open) {
         if (keys & SCROLL && keys & FN) {
             open = true;
-            selected = (enum mode)((mode_get() + 1) % MODES);
+            current = mode_get();
+            selected = (enum mode)((current + 1) % MODES);
             cell = 0;
+        } else if (keys & (SCROLL | ENTER)) {
+            mode_press(keys & ENTER);
         }
     } else if (keys & ENTER) {
         mode_set(selected);
@@ -93,6 +95,9 @@ bool menu_poll(void)
     } else if (keys & SCROLL) {
         selected = (enum mode)((selected + 1) % MODES);
         cell = 0;
+    } else if (mode_get() != current) { /* by the shell; that redrew the screen */
+        current = mode_get();
+        cell = 0;
     }
 
     if (cell < WIDTH * HEIGHT) {
@@ -101,7 +106,7 @@ bool menu_poll(void)
         if (open)
             draw(col, row);
         else
-            status_restore(LEFT + col, TOP + row);
+            mode_restore(LEFT + col, TOP + row);
         return true;
     }
     return open;

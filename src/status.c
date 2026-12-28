@@ -86,13 +86,20 @@ void status_init(void)
 {
     gpio_mode(USB_DETECT_PORT, USB_DETECT_PIN, PIN_IN_FLOAT);
     gpio_mode(SUPPLY_DETECT_PORT, SUPPLY_DETECT_PIN, PIN_IN_FLOAT);
+    status_show();
+}
 
+void status_show(void)
+{
+    display_clear(BLACK);
     display_text(LEFT, 0, "T49 OBD bridge", WHITE, BLACK);
     display_text(LEFT + 15, 0, VERSION_HASH, GREY, BLACK);
     for (unsigned f = 0; f < FIELDS; f++)
         display_text(LEFT, layout[f].row, layout[f].label, GREY, BLACK);
     display_text(VALUE_COL + VALUE_LEN, layout[SENT].row, "bytes", GREY, BLACK);
     display_text(VALUE_COL + VALUE_LEN, layout[RECEIVED].row, "bytes", GREY, BLACK);
+    for (unsigned f = 0; f < FIELDS; f++)
+        memset(field[f].shown, 0, VALUE_LEN);
     refresh();
 }
 

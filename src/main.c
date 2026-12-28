@@ -18,8 +18,8 @@ int main(void)
     for (;;) {
         board_poll();
         mode_poll();
-        if (!menu_poll()) /* the popup covers part of the status screen */
-            status_poll();
+        if (!menu_poll()) /* the popup covers part of the screen */
+            mode_draw();
         shell_poll();
         if (usb_take_boot_request()) {
             board_wait_usb();

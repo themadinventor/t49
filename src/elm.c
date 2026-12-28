@@ -35,6 +35,8 @@ static const char *const protocol_names[PROTOCOLS] = {
     "USER1 (CAN 11/125)", "USER2 (CAN 11/50)",
 };
 
+static const struct elm_io *io;
+
 /* What AT D resets */
 static struct {
     bool echo, linefeeds, headers, spaces, responses, long_data, key_check;
@@ -78,8 +80,8 @@ static uint32_t rx_len;
 
 /* Output */
 
-static void put(const char *s) { usb_write(USB_BRIDGE, (const uint8_t *)s, strlen(s)); }
-static void put_char(char c) { usb_write(USB_BRIDGE, (const uint8_t *)&c, 1); }
+static void put(const char *s) { io->write((const uint8_t *)s, strlen(s)); }
+static void put_char(char c) { io->write((const uint8_t *)&c, 1); }
 static void end_line(void) { put(cfg.linefeeds ? "\r\n" : "\r"); }
 static char digit(unsigned v) { return "0123456789ABCDEF"[v & 15]; }
 
@@ -694,9 +696,9 @@ static void input_poll(void)
     uint8_t c;
     if (state != IDLE && purpose == WAKE)
         return; /* the user does not know about these; it is over soon */
-    if (usb_room(USB_BRIDGE) < REPLY_MAX)
+    if (io->room() < REPLY_MAX)
         return;
-    if (!usb_read(USB_BRIDGE, &c, 1)) {
+    if (!io->read(&c)) {
         if (state == IDLE && cmd_open && board_ms - t_char > T_LINE) {
             cmd_open = false;
             cmd[0] = 0;
@@ -717,15 +719,21 @@ static void input_poll(void)
     }
 }
 
-void elm_start(void)
+static bool from_usb(uint8_t *c) { return usb_read(USB_BRIDGE, c, 1); }
+static void to_usb(const uint8_t *s, uint32_t len) { usb_write(USB_BRIDGE, s, len); }
+static uint32_t usb_space(void) { return usb_room(USB_BRIDGE); }
+const struct elm_io elm_usb = {from_usb, to_usb, usb_space};
+
+void elm_start(const struct elm_io *client, bool greet)
 {
+    io = client;
     state = IDLE;
     cmd[0] = 0;
     cmd_open = cmd_bad = false;
     t_line = board_ms;
-    if (usb_open(USB_BRIDGE)) {
+    if (greet) {
         reset();
-    } else { /* nobody to greet */
+    } else {
         defaults();
         protocol = active = P_AUTO;
         automatic = true;

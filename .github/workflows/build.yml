@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test ELM327 mode
+      - name: Test ELM327 mode and reader mode
         run: tests/run.sh
 
       - name: Install Ninja
