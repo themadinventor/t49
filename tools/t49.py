@@ -22,7 +22,7 @@ TIOCSBRK, TIOCCBRK = 0x5427, 0x5428  # Linux; missing from termios
 
 
 class T49:
-    def __init__(self, image, speed=4000):
+    def __init__(self, image, speed=2000):  # 4000 kHz gave read errors
         path = ROOT / "build" / image
         if not path.exists():
             sys.exit(f"{path} is missing: run `cmake --preset default && cmake --build build`")

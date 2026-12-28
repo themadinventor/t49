@@ -32,7 +32,7 @@ t49_image(usbecho ram.ld tools/usbecho/usbecho.c)   # USB test
 t49_image(probe ram.ld tools/probe/probe.c)   # hardware bring-up helper, RAM only
 
 add_custom_target(flash
-    COMMAND JLinkExe -NoGui 1 -device MM32F103RBT -if SWD -speed 4000 -autoconnect 1
+    COMMAND JLinkExe -NoGui 1 -device MM32F103RBT -if SWD -speed 2000 -autoconnect 1
             -ExitOnError 1 -CommandFile ${CMAKE_SOURCE_DIR}/tools/flash.jlink
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
     DEPENDS t49 USES_TERMINAL)
